@@ -1,86 +1,249 @@
- "use server"
-
-// import OpenAI from "openai";
-
-// const openai = new OpenAI({
-//   apiKey: process.env.OPENAI_API_KEY, 
-// });
-
-// export async function recommendSpecialtyAI(symptoms:string) {
-//   try {
-//     const prompt = `
-//     A patient is describing their symptoms. Based on the description, recommend the MOST relevant medical specialty.
-//     If symptoms are unclear, say "General Practitioner".
-//     Reply ONLY with the specialty name and a short explanation.
-
-//     Symptoms: "${symptoms}"
-//     `;
-
-//    const completion = await openai.chat.completions.create({
-//   model: "gpt-4o-mini",
-//   messages: [{ role: "user", content: prompt }],
-//   max_tokens: 150,
-//   temperature: 0.3,
-// });
-
-// const messageContent = completion.choices[0]?.message?.content;
-
-// if (!messageContent) {
-//   throw new Error("No response received from AI");
-// }
-
-// const reply = messageContent.trim();
-
-//     return {
-//       success: true,
-//       message: `Based on your symptoms: ${reply}`
-//     };
-//   } catch (error) {
-//     console.error("AI Error:", error);
-//     return {
-//       success: false,
-//       message: "Sorry, your request could not be processed at the moment."
-//     };
-//   }
-// }
-
-
-
+"use server";
 
 import Groq from "groq-sdk";
 
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY, 
-});
+export interface SymptomAnalysisResult {
+  specialty: string;
+  specialtySlug: string;
+  urgency: "LOW" | "MODERATE" | "URGENT";
+  summary: string;
+  possibleConditions: string[];
+  recommendedActions: string[];
+  disclaimer: string;
+}
 
-export async function recommendSpecialtyAI(symptoms:string) {
+const groq = process.env.GROQ_API_KEY
+  ? new Groq({ apiKey: process.env.GROQ_API_KEY })
+  : null;
+
+// Heuristic matcher as reliable fallback or validation
+function heuristicSymptomMatcher(symptoms: string): SymptomAnalysisResult {
+  const lower = symptoms.toLowerCase();
+
+  if (
+    lower.includes("chest") ||
+    lower.includes("heart") ||
+    lower.includes("palpitation") ||
+    lower.includes("blood pressure") ||
+    lower.includes("shortness of breath")
+  ) {
+    return {
+      specialty: "Cardiology",
+      specialtySlug: "cardiology",
+      urgency: lower.includes("crushing") || lower.includes("radiating") ? "URGENT" : "MODERATE",
+      summary: "Your symptoms indicate potential cardiovascular involvement requiring clinical evaluation.",
+      possibleConditions: ["Hypertension", "Angina", "Arrhythmia", "Cardiovascular strain"],
+      recommendedActions: [
+        "Avoid strenuous physical exertion until evaluated.",
+        "Monitor blood pressure and resting pulse if a monitor is available.",
+        "If you experience severe crushing chest pain radiating to your left arm or jaw, seek emergency care immediately.",
+        "Book a video consultation with a certified Cardiologist.",
+      ],
+      disclaimer: "This AI symptom assessment is for triage guidance only and does not replace emergency medical care.",
+    };
+  }
+
+  if (
+    lower.includes("headache") ||
+    lower.includes("migraine") ||
+    lower.includes("dizzy") ||
+    lower.includes("dizziness") ||
+    lower.includes("numbness") ||
+    lower.includes("seizure") ||
+    lower.includes("tingling")
+  ) {
+    return {
+      specialty: "Neurology",
+      specialtySlug: "neurology",
+      urgency: lower.includes("sudden") || lower.includes("speech") ? "URGENT" : "MODERATE",
+      summary: "Your description aligns with neurological or vascular cephalalgia patterns.",
+      possibleConditions: ["Migraine with aura", "Tension headache", "Cervicogenic headache", "Vestibular disturbance"],
+      recommendedActions: [
+        "Rest in a quiet, darkened room and stay well-hydrated.",
+        "Track duration, triggers, and any visual or sensory changes.",
+        "Consult with a Neurologist for comprehensive neuro-vascular evaluation.",
+      ],
+      disclaimer: "If you experience sudden severe headache ('thunderclap'), facial drooping, or weakness on one side, seek emergency assistance immediately.",
+    };
+  }
+
+  if (
+    lower.includes("skin") ||
+    lower.includes("rash") ||
+    lower.includes("itching") ||
+    lower.includes("itch") ||
+    lower.includes("acne") ||
+    lower.includes("eczema") ||
+    lower.includes("hives")
+  ) {
+    return {
+      specialty: "Dermatology",
+      specialtySlug: "dermatology",
+      urgency: "LOW",
+      summary: "Your symptoms suggest a dermatological or allergic dermatosis condition.",
+      possibleConditions: ["Contact dermatitis", "Eczema / Atopic dermatitis", "Urticaria (Hives)", "Fungal / Bacterial skin infection"],
+      recommendedActions: [
+        "Avoid scratching the affected area to prevent secondary bacterial infection.",
+        "Use a gentle, fragrance-free moisturizer and mild soap.",
+        "Note any new foods, detergents, or cosmetic products introduced recently.",
+        "Consult a Dermatologist for precise visual assessment and prescription treatment.",
+      ],
+      disclaimer: "Seek urgent attention if skin rash is accompanied by facial swelling, breathing difficulty, or high fever.",
+    };
+  }
+
+  if (
+    lower.includes("stomach") ||
+    lower.includes("belly") ||
+    lower.includes("abdomen") ||
+    lower.includes("abdominal") ||
+    lower.includes("vomit") ||
+    lower.includes("nausea") ||
+    lower.includes("diarrhea") ||
+    lower.includes("acid") ||
+    lower.includes("heartburn")
+  ) {
+    return {
+      specialty: "Gastroenterology",
+      specialtySlug: "gastroenterology",
+      urgency: lower.includes("blood") || lower.includes("severe") ? "URGENT" : "MODERATE",
+      summary: "Your symptoms are consistent with gastrointestinal tract irritation or digestive dysfunction.",
+      possibleConditions: ["GERD / Gastritis", "Gastroenteritis", "Irritable Bowel Syndrome", "Peptic Ulcer Disease"],
+      recommendedActions: [
+        "Stay hydrated with oral rehydration salts or clear broths.",
+        "Eat smaller, bland meals and avoid spicy, greasy, or acidic foods.",
+        "Schedule a consultation with a Gastroenterologist.",
+      ],
+      disclaimer: "Seek emergency evaluation if you notice vomiting blood, black stools, or severe unrelenting abdominal pain.",
+    };
+  }
+
+  if (
+    lower.includes("bone") ||
+    lower.includes("joint") ||
+    lower.includes("knee") ||
+    lower.includes("back pain") ||
+    lower.includes("spine") ||
+    lower.includes("sprain") ||
+    lower.includes("fracture")
+  ) {
+    return {
+      specialty: "Orthopedics",
+      specialtySlug: "orthopedics",
+      urgency: "MODERATE",
+      summary: "Your symptoms point toward musculoskeletal or joint involvement.",
+      possibleConditions: ["Osteoarthritis", "Ligament strain / sprain", "Lumbar disc strain", "Tendinopathy"],
+      recommendedActions: [
+        "Apply the RICE protocol (Rest, Ice, Compression, Elevation) if acute injury.",
+        "Avoid heavy lifting or high-impact stress on the affected joint.",
+        "Schedule an orthopedic evaluation for targeted physical assessment or imaging referral.",
+      ],
+      disclaimer: "If you are unable to bear weight or notice visible deformity, seek urgent orthopaedic care.",
+    };
+  }
+
+  if (
+    lower.includes("child") ||
+    lower.includes("baby") ||
+    lower.includes("infant") ||
+    lower.includes("toddler") ||
+    lower.includes("pediatric")
+  ) {
+    return {
+      specialty: "Pediatrics",
+      specialtySlug: "pediatrics",
+      urgency: lower.includes("fever") ? "MODERATE" : "LOW",
+      summary: "Pediatric health evaluation recommended for child-specific physiology and dosage care.",
+      possibleConditions: ["Pediatric viral illness", "Upper respiratory tract infection", "Childhood allergic response"],
+      recommendedActions: [
+        "Ensure frequent fluid intake and monitor child's alertness and temperature.",
+        "Do not administer adult medications or aspirin to children.",
+        "Book a consultation with a certified Pediatrician.",
+      ],
+      disclaimer: "Any infant under 3 months with a fever (>38°C / 100.4°F) must be seen by a pediatrician promptly.",
+    };
+  }
+
+  // Default to General Practice
+  return {
+    specialty: "General Practice",
+    specialtySlug: "general-practice",
+    urgency: "LOW",
+    summary: "Your symptoms would benefit most from a comprehensive primary care examination.",
+    possibleConditions: ["General viral malaise", "Systemic fatigue", "Mild seasonal infection", "General wellness check"],
+    recommendedActions: [
+      "Maintain adequate rest and stay hydrated.",
+      "Record temperature readings and note symptom changes over 24-48 hours.",
+      "Schedule a consultation with a General Practitioner on DocLink.",
+    ],
+    disclaimer: "This triage summary is informative. Always consult a licensed physician for professional medical diagnosis and prescription treatment.",
+  };
+}
+
+export async function recommendSpecialtyAI(symptoms: string) {
   try {
-    const prompt = `
-    A patient is describing their symptoms. Based on the description, sympathize them and recommend the MOST relevant medical specialty.
-    If symptoms are unclear, say "General Practitioner".
-    Reply ONLY with the specialty name and a short explanation and appreciation them for using DocLink Healthcare.
+    const trimmed = symptoms.trim();
+    if (!trimmed) {
+      return {
+        success: false,
+        message: "Please provide a description of how you are feeling.",
+      };
+    }
 
-    Symptoms: "${symptoms}"
-    `;
+    // Try Groq LLM if configured
+    if (groq) {
+      try {
+        const prompt = `
+You are an expert AI clinical triage assistant at DocLink Telehealth.
+A patient describes their symptoms: "${trimmed}"
 
-    const completion = await groq.chat.completions.create({
-      model: "llama3-70b-8192",
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: 150,
-      temperature: 0.3,
-    });
+Analyze the symptoms and reply in strict JSON format with this exact structure:
+{
+  "specialty": "Name of best medical specialty (e.g. Cardiology, Neurology, Dermatology, Gastroenterology, Orthopedics, Pediatrics, or General Practice)",
+  "specialtySlug": "slug-name-in-lowercase-hyphenated (e.g. cardiology, neurology, dermatology, gastroenterology, orthopedics, pediatrics, general-practice)",
+  "urgency": "LOW" or "MODERATE" or "URGENT",
+  "summary": "2-3 empathetic sentences summarizing their symptoms and why this specialty is appropriate",
+  "possibleConditions": ["Condition 1", "Condition 2", "Condition 3"],
+  "recommendedActions": ["Action 1", "Action 2", "Action 3"],
+  "disclaimer": "Standard clinical safety disclaimer"
+}
+Output only valid JSON. Do not include markdown code blocks or additional text.
+`;
 
-    const reply = completion.choices?.[0]?.message?.content?.trim() || "See General Practitioner";
+        const completion = await groq.chat.completions.create({
+          model: "llama3-70b-8192",
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.2,
+          max_tokens: 350,
+        });
 
+        const raw = completion.choices?.[0]?.message?.content?.trim();
+        if (raw) {
+          const jsonText = raw.replace(/^```json/i, "").replace(/^```/, "").replace(/```$/, "").trim();
+          const parsed = JSON.parse(jsonText);
+          return {
+            success: true,
+            message: `Based on your symptoms, we recommend consulting a ${parsed.specialty}. ${parsed.summary}`,
+            data: parsed as SymptomAnalysisResult,
+          };
+        }
+      } catch (llmErr) {
+        console.warn("Groq LLM call fell back to heuristic matcher:", llmErr);
+      }
+    }
+
+    // Heuristic triage
+    const triageData = heuristicSymptomMatcher(trimmed);
     return {
       success: true,
-      message: `Based on your symptoms: i recommend ${reply}`
+      message: `Based on your symptoms, we recommend consulting a specialist in ${triageData.specialty}. ${triageData.summary}`,
+      data: triageData,
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error("AI Error:", error);
     return {
       success: false,
-      message: "Sorry, I could not process your request at the moment."
+      message: "Sorry, I could not process your symptom request at the moment. Please try again or visit Find Doctors.",
     };
   }
 }

@@ -1,36 +1,35 @@
-import { Calendar, CreditCard, FileText, ShieldCheck, User, Video } from "lucide-react";
+import { Bot, Calendar, CreditCard, FileText, Pill, ShieldCheck, Stethoscope, Video } from "lucide-react";
 
 export const features = [
     {
-        icon: <User className="h-6 w-6 text-emerald-500" />,
-        title: "Create Account",
-        description: "Sign up to access personalized healthcare services and manage your health records.",
-    
+        icon: <Bot className="h-6 w-6 text-emerald-400" />,
+        title: "AI Symptom Checker",
+        description: "Describe symptoms in natural language and receive intelligent specialty recommendations instantly in your dashboard.",
     },
     {
-        icon: <Calendar className="h-6 w-6 text-emerald-500" />,
-        title: "Book Appointments",
-        description: "Easily schedule appointments with healthcare professionals at your convenience.",
+        icon: <Pill className="h-6 w-6 text-emerald-400" />,
+        title: "NAFDAC Drug Verification",
+        description: "Verify authenticity of medications against regulatory databases to protect yourself from counterfeit drugs.",
     },
     {
-        icon: <Video className="h-6 w-6 text-emerald-500" />,
-        title: "Video Consultations",
-        description: "Connect with doctors via secure video calls for remote consultations and follow-ups.",
+        icon: <Video className="h-6 w-6 text-emerald-400" />,
+        title: "HD Video Consultations",
+        description: "Connect with verified doctors through encrypted, crystal-clear telehealth consultations from anywhere.",
     },
     {
-        icon: <CreditCard className="h-6 w-6 text-emerald-500" />,
-        title: "Subscription Plans",
-        description: "Choose from flexible subscription plans for ongoing healthcare services and benefits.",
+        icon: <Stethoscope className="h-6 w-6 text-emerald-400" />,
+        title: "Verified Specialists",
+        description: "Access certified healthcare professionals across various clinical specialties with verified credentials.",
     },
     {
-        icon: <FileText className="h-6 w-6 text-emerald-500" />,
-        title: "Health Records",
-        description: "Access and manage your health records securely, including medical history and prescriptions.",
+        icon: <CreditCard className="h-6 w-6 text-emerald-400" />,
+        title: "Transparent Credit System",
+        description: "Simple pay-as-you-go credits with 2 complimentary consultation credits for every new patient.",
     },
     {
-        icon: <ShieldCheck className="h-6 w-6 text-emerald-500" />,
-        title: "Secure Data",
-        description: "Your health data is protected with industry-standard security measures to ensure privacy and confidentiality.",
+        icon: <ShieldCheck className="h-6 w-6 text-emerald-400" />,
+        title: "Secure Health Records",
+        description: "Your medical appointments, doctor notes, and consultations are encrypted and strictly confidential.",
     },
 ];
 

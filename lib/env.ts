@@ -1,7 +1,7 @@
 // lib/env.ts
 export const env = {
   DATABASE_URL: process.env.DATABASE_URL ?? "",
-  VONAGE_APPLICATION_ID: process.env.VONAGE_APPLICATION_ID ?? "",
+  VONAGE_APPLICATION_ID: process.env.NEXT_PUBLIC_VONAGE_APPLICATION_ID ?? "",
   VONAGE_PRIVATE_KEY: process.env.VONAGE_PRIVATE_KEY ?? "",
 };
 

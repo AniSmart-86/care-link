@@ -1,26 +1,19 @@
-import { getPendingDoctors, getVerifiedDoctors } from '@/actions/admin'
-import { TabsContent } from '@/components/ui/tabs'
-import React from 'react'
-import PendingDoctors from './_components/pendingDoctors';
-import VerifiedDoctors from './_components/verifiedDoctors';
+import { getAdminPlatformStats, getPendingDoctors, getVerifiedDoctors } from "@/actions/admin";
+import React from "react";
+import AdminDashboardView from "./_components/adminDashboardView";
 
-const Adminpage = async() => {
-
-   const [pendingDoctorsData, verifiedDoctorsData] = await Promise.all([
+export default async function AdminPage() {
+  const [stats, pendingDoctorsData, verifiedDoctorsData] = await Promise.all([
+    getAdminPlatformStats(),
     getPendingDoctors(),
-    getVerifiedDoctors()
-   ]);
+    getVerifiedDoctors(),
+  ]);
 
   return (
-    <div>
-        <TabsContent value={'pending'} className='border-none p-0'>
-            <PendingDoctors doctors={pendingDoctorsData.doctors || []}/>
-        </TabsContent>
-        <TabsContent value={'doctors'} className='border-none p-0'>
-    <VerifiedDoctors doctors={verifiedDoctorsData.doctors || []}/>
-        </TabsContent>
-    </div>
-  )
+    <AdminDashboardView
+      stats={stats}
+      pendingDoctors={pendingDoctorsData.doctors || []}
+      verifiedDoctors={verifiedDoctorsData.doctors || []}
+    />
+  );
 }
-
-export default Adminpage

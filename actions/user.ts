@@ -29,7 +29,8 @@ export async function setUserRole(formData: FormData) {
     await allocateCredits({ user, plan: "free_user" }); // welcome + (optional) plan monthly
 
     revalidatePath("/");
-    return { success: true, redirect: "/doctors" as const };
+    revalidatePath("/patient");
+    return { success: true, redirect: "/patient" as const };
   }
 
   // DOCTOR path

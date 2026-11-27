@@ -1,421 +1,321 @@
-"use client"
+"use client";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, ArrowRight, Check, ChevronDown, Loader2, Stethoscope } from "lucide-react";
+import { AlertCircle, ArrowRight, Bot, Check, ChevronDown, Pill, ShieldCheck, Sparkles, Stethoscope, Video } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { creditBenefits, faqs, features, testimonials } from "@/lib/data";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import Pricing from "@/components/pricing";
-import { allocateCredits } from "@/actions/credits";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useState } from "react";
-import { toast } from "sonner";
-import { verifyDrugByNafdac } from "@/actions/drugsverification";
-import { Textarea } from "@/components/ui/textarea";
-import { recommendSpecialtyAI } from "@/actions/symptom-checker";
-
-
-
-
 
 export default function Home() {
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
 
-// await new Promise(resolve => setTimeout(resolve, 5000));
-const [open, setOpen] = useState(false);
-const [openModal, setOpenModal] = useState(false);
-const [input, setInput] = useState("");
-const [nafdacNumber, setNafdacNumber] = useState("");
-const [result, setResult] = useState(null);
-const [loading, setLoading] = useState(false);
-const [isloading, setIsLoading] = useState(false);
-const [aiResult, setAiResult] = useState("");
-const [openIndex, setOpenIndex] = useState(null);
-
-console.log(aiResult);
-
-
-const toggleFaq = (index:any)=>{
-  setOpenIndex(openIndex === index ? null : index)
-}
- const handleCheck = async (e: React.FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
-
-  if(isloading) return;
-
-  if (!input.trim()) {
-      toast.error("Please describe your symptoms first.");
-      return;
-    }
-
-    setIsLoading(true);
-   try {
-    const data= await recommendSpecialtyAI(input);
-
-    if (data.success) {
-      // toast.success(result.message);
-      setAiResult(data.message);
-      setOpenModal(true);
-      console.log(data.message);
-    } else {
-      toast.error(data.message);
-      // setOpenModal(true);
-    }
-   } catch (error:any) {
-    toast.error(error.message || "An error occurred during while analyzing");
-   }finally{
-    setIsLoading(false);
-    setInput("");
-   }
+  const toggleFaq = (index: number) => {
+    setOpenIndex(openIndex === index ? null : index);
   };
 
-  const handleSearch = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    if (!nafdacNumber.trim()) {
-      toast.error("Please enter a NAFDAC number");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await verifyDrugByNafdac(nafdacNumber);
-
-      if (res.success) {
-        setResult(res.data);
-        toast.success("Drug verification successful!");
-        console.log("Drug details:", res.data);
-       
-      } else {
-        toast.error("Failed to verify drug");
-      }
-    } catch (error: any) {
-      toast.error(error.message || "An error occurred during verification");
-    } finally {
-      setLoading(false);
-      setResult(null);
-    }
-  };
- 
   return (
-    
-    <div className="bg-background">
-<Card className='pt-20 w-full bg-muted/50 border border-emerald-600'>
-      <div className="p-6 md:flex md:items-center md:justify-between gap-2">
-      <div>
-      <form onSubmit={handleCheck}>
-      <h2 className="text-xl font-bold mb-2">AI Symptom Checker</h2>
-      <Textarea
-        className="border border-emerald-600 p-3 rounded"
-        rows={4}
-        placeholder="Describe how you feel..."
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-      ></Textarea>
-      <Button
-        type="submit"
-        disabled={isloading}
-        className="bg-emerald-500 text-white text-md px-8 py-6 md:py-4 mt-4 rounded hover:bg-emerald-700 "
-      >
-        {isloading ?( 
-          <>
-          <Loader2 className='mr-2 h-4 w-4 animate-spin'/>
-          Analyzing...
-          </>
-          ) : ("Check")}
-      </Button>
+    <div className="bg-background min-h-screen">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden pt-28 pb-20 md:pt-36 md:pb-28">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-emerald-900/20 via-background to-background pointer-events-none" />
+        <div className="container mx-auto px-4 relative z-10">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            <div className="space-y-6">
+              <Badge
+                variant={"outline"}
+                className="bg-emerald-900/30 border-emerald-700/30 px-4 py-1.5 text-emerald-400 text-sm font-medium inline-flex items-center gap-2"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Healthcare Made Simple & Intelligent
+              </Badge>
 
-      </form>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-tight tracking-tight">
+                Connect With Verified Doctors,{" "}
+                <span className="gradient-title">Anytime, Anywhere.</span>
+              </h1>
 
-      </div>
+              <p className="text-muted-foreground text-lg md:text-xl max-w-lg leading-relaxed">
+                Book consultations, join HD video calls, check symptoms with our AI assistant, and verify genuine medications with NAFDAC validation — all in one modern platform.
+              </p>
 
-      <div className='pt-10'>
-             <Button
-             type="button"
-        onClick={()=>setOpen(true)}
-        disabled={loading}
-        className="border border-emerald-800 bg-muted/20 text-emerald-400 text-md px-4 py-6 mt-2 rounded hover:bg-emerald-800 w-full"
-      >
-       Verify Drugs
-      </Button>
-      </div>
-    </div>
-</Card>
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <Button asChild size={"lg"} className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-950/50 px-6">
+                  <Link href={"/onboarding"}>
+                    Get Started Free <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
 
-    <section className="relative overflow-hidden py-32">
-      <div className="container mx-auto px-4">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-8">
-            <Badge variant={"outline"}
-            className="bg-emerald-900/30 border-emerald-700/30 px-4 py-2 text-emerald-400 text-sm font-medium">HeaalthCare made simple</Badge>
-          
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white leading-tight text-balance">Connect With Verified Doctors,
-           <span className="gradient-title"> Anytime, Anywhere.</span></h1>
-          
-          <p className="text-muted-foreground text-lg md:text-xl max-w-md">Book appointments, 
-            consult via video call, Nafdac drug 
-            verification, sympthom check and manage your 
-            healthcare journey all in one secure platform.</p>
+                <Button asChild size={"lg"} variant={"outline"} className="border-emerald-700/40 hover:bg-emerald-950/30 hover:text-white text-emerald-400 bg-transparent">
+                  <Link href="/doctors">
+                    Find Doctors <Stethoscope className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
 
-            <div className="flex flex-row items-center gap-4">
-              <Button asChild size={"lg"} className="bg-emerald-500 hover:bg-emerald-700 text-white">
-                
-              <Link href={"/onboarding"}>
-                Get Started <ArrowRight className="ml-2 h-4 w-4"/>
-              </Link>
-              </Button>
+                <Button asChild size={"lg"} variant={"ghost"} className="text-muted-foreground hover:text-white hover:bg-muted/30">
+                  <Link href="/patient">
+                    Patient Portal <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </div>
 
-              <Button asChild size={"lg"} variant={"outline"} className=" border-emerald-700/30 hover:bg-muted/80 hover:text-white text-emerald-500 bg-transparent">
-                <Link href="/doctors">
-                Find Doctors<ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
+              {/* Quick perks preview */}
+              <div className="pt-4 border-t border-emerald-900/30 flex flex-wrap items-center gap-6 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Check className="h-4 w-4 text-emerald-400" /> 2 Free Welcome Credits
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Check className="h-4 w-4 text-emerald-400" /> Verified Medical Doctors
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Check className="h-4 w-4 text-emerald-400" /> Encrypted Telehealth
+                </span>
+              </div>
+            </div>
 
+            <div className="relative h-[380px] sm:h-[450px] lg:h-[520px] rounded-2xl overflow-hidden border border-emerald-900/30 shadow-2xl bg-muted/20">
+              <Image
+                src={"/assets/images/onboarding-img.png"}
+                alt="DocLink Healthcare Platform"
+                fill
+                priority
+                className="object-cover rounded-2xl"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent pointer-events-none" />
+              
+              {/* Floating feature pills on image */}
+              <div className="absolute bottom-6 left-6 right-6 flex flex-wrap gap-2">
+                <div className="bg-background/90 backdrop-blur-md border border-emerald-700/40 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs text-emerald-300 font-medium shadow-md">
+                  <Bot className="h-3.5 w-3.5 text-emerald-400" /> AI Symptom Checker
+                </div>
+                <div className="bg-background/90 backdrop-blur-md border border-emerald-700/40 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs text-emerald-300 font-medium shadow-md">
+                  <Pill className="h-3.5 w-3.5 text-emerald-400" /> NAFDAC Drug Verification
+                </div>
+                <div className="bg-background/90 backdrop-blur-md border border-emerald-700/40 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs text-emerald-300 font-medium shadow-md">
+                  <Video className="h-3.5 w-3.5 text-emerald-400" /> Real-time Video Call
+                </div>
+              </div>
             </div>
           </div>
-          <div className="relative h-[400px] md:h-[500px] lg:h-[500px] xl:h-[700px] rounded-xl overflow-hidden">
-            <Image src={"/assets/images/onboarding-img.png"}
-             alt="Onboarding img"
-             fill
-             sizes={"100%"}
-             priority
-             className="object-cover md:pt-14 rounded-xl"/>
+        </div>
+      </section>
+
+      {/* Feature Highlights Grid */}
+      <section className="py-20 bg-muted/30 border-y border-emerald-900/20">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-14 max-w-3xl mx-auto">
+            <Badge variant="outline" className="bg-emerald-900/30 border-emerald-700/30 text-emerald-400 mb-3">
+              Platform Features
+            </Badge>
+            <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4">
+              Everything You Need For Your Health
+            </h2>
+            <p className="text-muted-foreground text-base md:text-lg">
+              DocLink bridges the gap between patients and medical experts with cutting-edge technology, instant drug verification, and intelligent AI tools.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {features.map((item, index) => (
+              <Card key={index} className="border-emerald-900/30 bg-muted/20 hover:border-emerald-700/50 hover:bg-muted/40 transition-all duration-300 group">
+                <CardHeader className="pb-2">
+                  <div className="bg-emerald-950/60 border border-emerald-800/40 p-3 rounded-xl w-fit mb-4 group-hover:scale-105 transition-transform duration-200">
+                    {item.icon}
+                  </div>
+                  <CardTitle className="text-xl font-semibold text-white">{item.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground text-sm leading-relaxed">{item.description}</p>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section className="py-20 bg-muted/50 dark:bg-muted/80">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-center text-white mb-8">Why Choose DocLink?</h2>
-          <p className="text-muted-foreground text-lg md:text-xl text-center max-w-2xl mx-auto mb-12">
-            Experience a new era of healthcare management with our comprehensive platform designed to simplify your health journey.
-          </p>
-        </div>
-        <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8'>
-          {features.map((item,index)=>(
-            <Card key={index} className="border-emerald-900/20 hover:border-emerald-800/40 transition-all duration-300">
-              <CardHeader className="pb-2">
-                <div className="bg-emerald-900/20 p-3 rounded-lg w-fit mb-4">{item.icon}</div>
-                <CardTitle className="text-xl font-semibold text-white">{item.title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-muted-foreground">{item.description}</p>
-                </CardContent>
+      {/* Patient Features Spotlight */}
+      <section className="py-20">
+        <div className="container mx-auto px-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+            {/* Feature 1: AI Health Assistant */}
+            <Card className="bg-gradient-to-br from-muted/40 to-emerald-950/20 border-emerald-900/30 p-6 md:p-8">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <Bot className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-white">AI Health Assistant</h3>
+                  <p className="text-xs text-emerald-400">Integrated directly into your Patient Dashboard</p>
+                </div>
+              </div>
+              <p className="text-muted-foreground text-sm leading-relaxed mb-6">
+                Tell our AI how you're feeling. Receive compassionate analysis, guidance on what conditions may match, and an instant referral to the exact medical specialty you need.
+              </p>
+              <Button asChild variant="outline" className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 hover:text-white">
+                <Link href="/patient?tab=ai-checker">
+                  Try AI Health Assistant <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
             </Card>
-          ))}
-        </div>
-      </div>
-    </section>
 
-    <section className="py-20">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-center text-white mb-8">Subscription Plans</h2>
-          <p className="text-muted-foreground text-lg md:text-xl text-center max-w-2xl mx-auto mb-12">
-            Choose a plan that fits your healthcare needs.
-          </p>
+            {/* Feature 2: NAFDAC Drug Verification */}
+            <Card className="bg-gradient-to-br from-muted/40 to-emerald-950/20 border-emerald-900/30 p-6 md:p-8">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <Pill className="h-6 w-6" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-white">NAFDAC Drug Verification</h3>
+                  <p className="text-xs text-emerald-400">Available in your Patient Dashboard</p>
+                </div>
+              </div>
+              <p className="text-muted-foreground text-sm leading-relaxed mb-6">
+                Protect yourself and your family against counterfeit drugs. Look up official NAFDAC registration codes in real-time to inspect manufacturer authenticity and dosage safety.
+              </p>
+              <Button asChild variant="outline" className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 hover:text-white">
+                <Link href="/patient?tab=drug-verification">
+                  Verify Your Medication <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+            </Card>
+          </div>
         </div>
-        
-       <div>
-        <Pricing />
-        <Card className="mt-12 border-amber-800 hover:border-amber-800/40 bg-amber-900/20">
+      </section>
+
+      {/* Subscription Plans */}
+      <section className="py-20 bg-muted/20 border-t border-emerald-900/20">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12 max-w-2xl mx-auto">
+            <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4">Subscription Plans</h2>
+            <p className="text-muted-foreground text-base md:text-lg">
+              Choose a flexible credit plan that fits your personal or family healthcare requirements.
+            </p>
+          </div>
+
+          <div>
+            <Pricing />
+            <Card className="mt-12 border-amber-800/40 hover:border-amber-700/60 bg-amber-950/20 transition-all">
               <CardHeader className="pb-2">
-
-                <CardTitle className="text-sm md:text-xl font-bold text-white flex items-center justify-center md:justify-start">
-                  <AlertCircle className="h-5 w-5 mr-2 text-amber-400" />
-                    How Our Credit System Works
+                <CardTitle className="text-base md:text-xl font-bold text-white flex items-center">
+                  <AlertCircle className="h-5 w-5 mr-2 text-amber-400 flex-shrink-0" />
+                  How Our Transparent Credit System Works
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-3">
-
-                {
-                  creditBenefits.map((item,index)=>(
+                  {creditBenefits.map((item, index) => (
                     <li key={index} className="flex items-start">
-                  <div className="gap-3 mr-3 p-2 bg-emerald-900/20 rounded-full">
-                      <Check className="h-4 w-4 text-emerald-400" />
-                    </div>
-                    <p className="text-muted-foreground text-sm md:text-balance" dangerouslySetInnerHTML={{__html: item}}/>
-                   </li> 
-                  ))
-                }
+                      <div className="mr-3 p-1.5 bg-emerald-900/30 rounded-full mt-0.5">
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      </div>
+                      <p className="text-muted-foreground text-sm" dangerouslySetInnerHTML={{ __html: item }} />
+                    </li>
+                  ))}
                 </ul>
-                </CardContent>
-            </Card>
-       </div>
-      </div>
-    </section>
-
-
-    <section className="py-20">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <Badge variant={"outline"}
-            className="bg-emerald-900/30 border-emerald-700/30 px-4 py-2 mb-4 text-emerald-400 text-sm font-medium">Success Stories</Badge>   
-                <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-center text-white mb-8">
-          What Our Users Say
-                </h2>
-          <p className="text-muted-foreground text-lg md:text-xl text-center max-w-2xl mx-auto mb-12">             
-            Hear from our satisfied users who have transformed their healthcare experience with DocLink.
-          </p>
-        </div>
-        
-
-       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              
-              {testimonials.map((item,index)=>(
-        <Card key={index} className="mt-12 border-emerald-900/30 hover:border-emerald-800/40 bg-muted/20 transition-all duration-300">
-
-            <CardContent className="p-6">
-
-                <div className="flex items-center gap-4 mb-4">
-                <div className="w-12 h-12
-                 rounded-full bg-emerald-900/20 flex
-                  items-center justify-center text-2xl
-                   font-bold text-emerald-400 mr-4">
-                <span>{item.initials}</span>  
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-white">{item.name}</h3>
-                  <p className="text-muted-foreground text-sm">{item.role}&quote;</p>
-                </div>
-                  </div> 
-                <p className="text-muted-foreground mt-4">&quot;{item.testimonial}</p>             
               </CardContent>
             </Card>
-              ))}
-       </div>
-      </div>
-    </section>
+          </div>
+        </div>
+      </section>
 
+      {/* Testimonials */}
+      <section className="py-20">
+        <div className="container mx-auto px-4">
+          <div className="text-center mb-12 max-w-2xl mx-auto">
+            <Badge variant={"outline"} className="bg-emerald-900/30 border-emerald-700/30 px-4 py-1.5 mb-3 text-emerald-400 text-sm font-medium">
+              Success Stories
+            </Badge>
+            <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4">
+              What Our Users Say
+            </h2>
+            <p className="text-muted-foreground text-base md:text-lg">
+              Hear from satisfied patients and certified doctors who rely on DocLink every day.
+            </p>
+          </div>
 
-
-    <section className="py-20 bg-muted/50 dark:bg-muted/80">
-      <div className="container mx-auto px-4">
-        <Card className="bg-gradient-to-r from-emerald-900/30 border-emerald-900/30 hover:border-emerald-800/40 transition-all duration-300">
-          <CardContent className="p-8 md:p-12 lg:p-16 relative overflow-hidden">
-              <div className="max-w-2xl mx-auto">
-                <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4">Ready to Transform Your Healthcare Experience?</h2>
-                <p className="text-muted-foreground text-lg md:text-xl mb-6">Join thousands of satisfied users and take control of your health today.</p>
-               
-               <div className="flex flex-col md:flex-row items-center justify-center gap-4 mb-6">
-
-                <Button asChild size={"lg"} className="bg-emerald-500 hover:bg-emerald-700 text-white w-full md:w-auto">
-                  <Link href="/sign-up">
-                    Get Started Now 
-                  </Link>
-                </Button>
-
-                <Button asChild size={"lg"} variant={"outline"}
-                 className="border-emerald-700/30 hover:bg-muted/80
-                 hover:text-white text-emerald-500 bg-transparent ml-4">
-                  <Link href="/pricing">
-                    View pricing 
-                  </Link>
-                </Button>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {testimonials.map((item, index) => (
+              <Card key={index} className="border-emerald-900/30 bg-muted/20 hover:border-emerald-800/40 transition-all duration-300">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-12 h-12 rounded-full bg-emerald-900/30 flex items-center justify-center text-lg font-bold text-emerald-400">
+                      <span>{item.initials}</span>
                     </div>
-              </div>
-          </CardContent>
-        </Card>
-      </div>
-    </section>
-
-
-
-
-  <section className="py-20 bg-muted/50 dark:bg-muted/80">
-      <div className="container mx-auto px-4">
-        <Card className="bg-gradient-to-r from-muted-900 border-emerald-900 ">
-          <CardContent className="p-8 md:p-12 lg:p-16 relative overflow-hidden">
-              <div className="max-w-xl mx-auto">
-                <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4">Frequently Asked Questions</h2>
-                
-               
-               <div className="space-y-6">
-                {faqs.map((item,index)=>(
-                  <div key={index} className='border border-emerald-800 rounded-xl'>
-
-                <Button onClick={()=>toggleFaq(index)} variant={"outline"} size={"lg"} className="w-full flex items-center text-left p-4 justify-between bg-muted/20 cursor-pointer">
-                <span className="font-medium text-gray-300 text-sm md:text-xl">{item.question}</span>
-                <ChevronDown className={`w-5 h-5 text-emerald-400 transition-transform ${openIndex === index ? "rotate-180" : "" }`}/>
-                </Button>
-                {openIndex === index &&(
-                  <div className='p-4 bg-gray-800 text-gray-400 text-sm'>{item.answer}</div>
-                )}
+                    <div>
+                      <h3 className="text-base font-semibold text-white">{item.name}</h3>
+                      <p className="text-muted-foreground text-xs">{item.role}</p>
+                    </div>
                   </div>
-                ))}
+                  <p className="text-muted-foreground text-sm italic">&ldquo;{item.testimonial}&rdquo;</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </section>
 
-            
-                    </div>
+      {/* CTA Banner */}
+      <section className="py-20 bg-muted/30 border-t border-emerald-900/20">
+        <div className="container mx-auto px-4">
+          <Card className="bg-gradient-to-r from-emerald-950/60 via-muted/40 to-emerald-950/60 border-emerald-800/40">
+            <CardContent className="p-8 md:p-14 text-center max-w-3xl mx-auto">
+              <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-4">
+                Ready to Experience Better Healthcare?
+              </h2>
+              <p className="text-muted-foreground text-base md:text-lg mb-8 max-w-xl mx-auto">
+                Join thousands of patients and certified doctors on DocLink. Access consultations, verified medications, and AI support in minutes.
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <Button asChild size={"lg"} className="bg-emerald-600 hover:bg-emerald-700 text-white w-full sm:w-auto px-8">
+                  <Link href="/sign-up">
+                    Get Started Free
+                  </Link>
+                </Button>
+
+                <Button asChild size={"lg"} variant={"outline"} className="border-emerald-700/40 hover:bg-muted/80 hover:text-white text-emerald-400 bg-transparent w-full sm:w-auto">
+                  <Link href="/pricing">
+                    View Pricing Plans
+                  </Link>
+                </Button>
               </div>
-          </CardContent>
-        </Card>
-      </div>
-    </section>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
 
+      {/* FAQs */}
+      <section className="py-20">
+        <div className="container mx-auto px-4 max-w-3xl">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold text-white mb-3">Frequently Asked Questions</h2>
+            <p className="text-muted-foreground text-sm md:text-base">Find answers to common questions about using DocLink.</p>
+          </div>
 
-<Dialog open={open} onOpenChange={setOpen}>
-    <DialogContent className="flex flex-col items-center justify-center">
-    
-    <DialogHeader>
-    <DialogTitle className='text-xl font-bold gradient-title text-center'>Verify your drug</DialogTitle>
-
-    <DialogDescription>
-  Please enter your drug NAFDAC number to verify
-    </DialogDescription>
-    </DialogHeader>
-    <form onSubmit={handleSearch}>
-    <Input placeholder="06-4986"
-            value={nafdacNumber}
-            onChange={(e)=>setNafdacNumber(e.target.value)}
-            className='w-full p-5'
-            />
-              <Button
-              size={"sm"}
-              type="submit"
-        disabled={loading}
-        className="bg-emerald-600 text-white px-4 py-2 rounded font-medium hover:bg-emerald-700 disabled:opacity-50 w-full my-5"
-      >
-        {loading ?(
-          <>
-          <Loader2 className='h-4 w-4 mr-2 animate-spin'/>
-           Verifying...
-           </>
-            ):( "Verify Drug")}
-      </Button>
-
-      </form>
- 
-            <Card>
-<CardContent>{result}</CardContent>
-            </Card>
-          
-</DialogContent>
-</Dialog>
-
-
-{/* AI Result */}
-<Dialog open={openModal} onOpenChange={setOpenModal}>
-    <DialogContent className="flex flex-col items-center justify-center">
-     <DialogHeader>
-    <DialogTitle className='text-xl font-bold gradient-title text-center'>Successful Reponse!</DialogTitle>
-
-    <DialogDescription>
-  Kindly visit the doctors page to book an appointment the recommended specialty.
-    </DialogDescription>
-    </DialogHeader>
-   
-      {aiResult}
-</DialogContent>
-</Dialog>
-
-
-
-      </div>
-
+          <div className="space-y-4">
+            {faqs.map((item, index) => (
+              <div key={index} className="border border-emerald-900/30 bg-muted/20 rounded-xl overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleFaq(index)}
+                  className="w-full flex items-center justify-between p-4 text-left font-medium text-gray-200 hover:text-white hover:bg-muted/30 transition-colors"
+                >
+                  <span className="text-sm md:text-base">{item.question}</span>
+                  <ChevronDown className={`w-5 h-5 text-emerald-400 transition-transform duration-200 ${openIndex === index ? "rotate-180" : ""}`} />
+                </button>
+                {openIndex === index && (
+                  <div className="p-4 pt-0 text-muted-foreground text-sm border-t border-emerald-900/20 bg-muted/10">
+                    {item.answer}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

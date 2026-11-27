@@ -207,6 +207,7 @@ export async function bookAppointment(formData: FormData) {
   });
 
   revalidatePath("/appointments");
+  revalidatePath("/patient");
   return { success: true, appointment };
 }
 
@@ -217,7 +218,8 @@ export async function generateVideoSession(formData: FormData) {
   const user = await db.user.findUnique({ where: { clerkUserId: userId } });
   if (!user) throw new Error("User not found");
 
-  const appointmentId = getString(formData, "appointment");
+  const appointmentId = (formData.get("appointmentId") || formData.get("appointment")) as string;
+  if (!appointmentId) throw new Error("appointmentId is required");
 
   const appointment = await db.appointment.findUnique({ where: { id: appointmentId } });
   if (!appointment) throw new Error("Appointment not found");
@@ -252,4 +254,32 @@ export async function generateVideoSession(formData: FormData) {
   });
 
   return { success: true, videoSessionId: appointment.videoSessionId, token };
+}
+
+export async function getAppointmentDetails(appointmentId: string) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const user = await db.user.findUnique({ where: { clerkUserId: userId } });
+  if (!user) throw new Error("User not found");
+
+  const appointment = await db.appointment.findUnique({
+    where: { id: appointmentId },
+    include: {
+      patient: { select: { id: true, name: true, email: true, imageUrl: true } },
+      doctor: { select: { id: true, name: true, email: true, specialty: true, imageUrl: true } },
+    },
+  });
+
+  if (!appointment) throw new Error("Appointment not found");
+  if (appointment.doctorId !== user.id && appointment.patientId !== user.id && user.role !== "ADMIN") {
+    throw new Error("Unauthorized access to this consultation");
+  }
+
+  return {
+    success: true,
+    appointment,
+    currentUserId: user.id,
+    currentUserRole: user.role,
+  };
 }

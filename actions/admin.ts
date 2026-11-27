@@ -14,6 +14,35 @@ export async function isAdmin(): Promise<boolean> {
   return user?.role === "ADMIN";
 }
 
+export async function getAdminPlatformStats() {
+  if (!(await isAdmin())) throw new Error("Unauthorized");
+
+  const [
+    totalPatients,
+    verifiedDoctors,
+    pendingDoctors,
+    totalAppointments,
+    completedAppointments,
+    adminUser,
+  ] = await Promise.all([
+    db.user.count({ where: { role: "PATIENT" } }),
+    db.user.count({ where: { role: "DOCTOR", verificationStatus: "VERIFIED" } }),
+    db.user.count({ where: { role: "DOCTOR", verificationStatus: "PENDING" } }),
+    db.appointment.count(),
+    db.appointment.count({ where: { status: "COMPLETED" } }),
+    db.user.findFirst({ where: { role: "ADMIN" }, select: { creadits: true } }),
+  ]);
+
+  return {
+    totalPatients,
+    verifiedDoctors,
+    pendingDoctors,
+    totalAppointments,
+    completedAppointments,
+    platformCredits: adminUser?.creadits ?? 0,
+  };
+}
+
 export async function getPendingDoctors() {
   if (!(await isAdmin())) throw new Error("Unauthorized");
 

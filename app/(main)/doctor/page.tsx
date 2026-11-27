@@ -1,66 +1,57 @@
+import { redirect } from "next/navigation";
+import React from "react";
+import { getDoctorsAvailability } from "@/actions/availability";
+import { getDoctorAppointment } from "@/actions/patient";
+import { getCurrentUser } from "@/actions/user";
+import DoctorDashboardView from "./_components/doctorDashboardView";
 
-import { redirect } from 'next/navigation';
-import React from 'react'
+export const metadata = {
+  title: "Doctor Dashboard - DocLink Telehealth",
+  description: "Clinical consultation management, availability settings, and patient scheduling.",
+};
 
-// import { Tabs, TabsList, TabsTrigger } from '@radix-ui/react-tabs';
-import { AlertCircle, Calendar, Clock, User } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import AvailabilitySetting from './_components/availabilitySetting';
-import AppointmentList from './_components/appointmentList';
-import { getDoctorsAvailability } from '@/actions/availability';
-import { getDoctorAppointment } from '@/actions/patient';
-import { getCurrentUser } from '@/actions/user';
+const DoctorDashboard = async () => {
+  const user = await getCurrentUser();
 
-const DoctorDashboard = async() => {
+  if (!user || user.role !== "DOCTOR") {
+    redirect("/onboarding");
+  }
 
-    const user = await getCurrentUser();
+  if (user.verificationStatus !== "VERIFIED") {
+    redirect("/doctor/verification");
+  }
 
-    const [appointmentsData, availabilityData] = await Promise.all([
-        getDoctorAppointment(),
-        getDoctorsAvailability(),
-    ]);
+  const [appointmentsData, availabilityData] = await Promise.all([
+    getDoctorAppointment("ALL"),
+    getDoctorsAvailability(),
+  ]);
 
-    if(user?.role !== "DOCTOR"){
-        redirect("/onboarding");
-    }
+  const slots =
+    availabilityData.slots?.map((slot) => ({
+      id: slot.id,
+      startTime: slot.startTime.toISOString(),
+      endTime: slot.endTime.toISOString(),
+    })) || [];
 
-    if(user?.verificationStatus !== "VERIFIED"){
-        redirect("/doctor/verification");
-    }
   return (
-    <Tabs defaultValue='appointments' 
-     className='py-24 grid grid-cols-1 md:grid-cols-4 gap-6'>
-        <TabsList className='md:col-span-1 bg-muted/30 border h-14 md:h-28 flex sm:flex-row md:flex-col w-full p-2 
-        md:p-1 rounded-md md:space-y-2 sm:space-x-2 md:space-x-0'>
-            <TabsTrigger value={'appointments'} className='flex-1 md:flex md:items-center md:justify-start md:px-4 md:py-3 w-full'>
-                <Calendar className='h-4 w-4 mr-2 hidden md:inline text-emerald-600'/>
-                <span>Appointments</span>
-            </TabsTrigger>
-            <TabsTrigger value={'availability'} className='flex-1 md:flex md:items-center md:justify-start md:px-4 md:py-3 w-full'>
-                <Clock className='h-4 w-4 mr-2 hidden md:inline text-emerald-600'/>
-                <span>Availability</span>
-            </TabsTrigger>
-        </TabsList>
-    
-            <div className="md:col-span-2">
+    <DoctorDashboardView
+      doctor={{
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        imageUrl: user.imageUrl,
+        specialty: user.specialty,
+        experience: user.experience,
+        description: user.description,
+        credentialUrl: user.credentialUrl,
+        creadits: user.creadits,
+        verificationStatus: user.verificationStatus,
+        transactions: user.transactions || [],
+      }}
+      appointments={appointmentsData.appointments || []}
+      slots={slots}
+    />
+  );
+};
 
-            <TabsContent value='appointments' className='border-none p-0'>
-                <AppointmentList appointments={appointmentsData.appointments || []}/>
-            </TabsContent>
-
-            <TabsContent value="availability" className="border-none p-0">
-  <AvailabilitySetting
-  slots={availabilityData.slots.map((slot) => ({
-    id: slot.id,
-    startTime: slot.startTime.toISOString(),
-    endTime: slot.endTime.toISOString(),
-  })) || []}
-/>
-</TabsContent>
-
-            </div>
-     </Tabs>
-  )
-}
-
-export default DoctorDashboard
+export default DoctorDashboard;

@@ -38,7 +38,7 @@ export interface Appointment {
     };
   patientDescription?: string;
   notes?: string;
-  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELED' | 'CANCELLED';
 }
 
 interface Props {
