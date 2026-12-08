@@ -68,7 +68,7 @@ export default function PaymentCallbackPage() {
               </div>
               <CardTitle className="text-2xl font-bold text-white">Booking Confirmed!</CardTitle>
               <CardDescription className="text-xs sm:text-sm text-emerald-400 font-medium">
-                {isSimulated ? "Test Checkout Succeeded" : "Paystack Payment Verified"}
+                {isSimulated ? "Test Checkout Succeeded" : " Payment Verified"}
               </CardDescription>
             </CardHeader>
 
@@ -108,7 +108,7 @@ export default function PaymentCallbackPage() {
               )}
 
               <div className="p-3.5 rounded-lg bg-emerald-950/30 border border-emerald-800/40 flex items-start gap-3 text-xs text-emerald-200">
-                <Mail className="h-4 w-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+                <Mail className="h-4 w-4 text-emerald-400 mt-0.5 shrink-0" />
                 <p>
                   Email notifications with your appointment details have been sent to you .
                 </p>

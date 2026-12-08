@@ -82,7 +82,7 @@ export async function requestWithdrawalAction(formData: FormData) {
         subject: `Withdrawal Request Submitted — Net Payout ${formatNaira(breakdown.netAmount)}`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 10px;">
-            <h2 style="color: #059669;">DocLink Telehealth</h2>
+            <h2 style="color: #059669;">NduLinka Telehealth</h2>
             <h3>Withdrawal Request Confirmation</h3>
             <p>Hello Dr. ${user.name || "Physician"},</p>
             <p>Your withdrawal request has been received and queued for processing:</p>

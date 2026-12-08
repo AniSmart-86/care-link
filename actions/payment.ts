@@ -2,10 +2,16 @@
 
 import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { confirmAppointmentPayment } from "@/lib/payment";
+import {
+  confirmAppointmentPayment,
+  type PaymentConfirmationResult,
+} from "@/lib/payment";
 import { revalidatePath } from "next/cache";
 
-export async function verifyPaystackPaymentAction(reference: string, isSimulated = false) {
+export async function verifyPaystackPaymentAction(
+  reference: string,
+  isSimulated = false
+): Promise<PaymentConfirmationResult> {
   const user = await getCurrentUser();
   if (!user) throw new Error("Unauthorized");
 

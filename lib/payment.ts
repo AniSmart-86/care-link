@@ -3,7 +3,14 @@ import { sendEmail } from "./mail";
 import { formatNaira } from "./types";
 import { format } from "date-fns";
 
-export async function confirmAppointmentPayment(reference: string, paidAmountKobo?: number) {
+export type PaymentConfirmationResult =
+  | { success: false; message: string }
+  | { success: true; appointment: any; alreadyConfirmed?: boolean };
+
+export async function confirmAppointmentPayment(
+  reference: string,
+  paidAmountKobo?: number
+): Promise<PaymentConfirmationResult> {
   if (!reference) {
     return { success: false, message: "Missing payment reference." };
   }

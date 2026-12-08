@@ -21,7 +21,7 @@ export async function sendEmail({ to, subject, html }: SendEmailParams) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || "DocLink Telehealth <notifications@resend.dev>",
+        from: process.env.RESEND_FROM_EMAIL || "NduLinka Telehealth <notifications@resend.dev>",
         to: [to],
         subject,
         html,
