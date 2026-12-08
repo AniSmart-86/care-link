@@ -12,10 +12,8 @@ import {
   Radio,
   CornerDownLeft,
   ThermometerSun,
-  Activity,
   Venus,
   Syringe,
-  Bandage,
   Ambulance,
   Pill
 } from "lucide-react";

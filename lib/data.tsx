@@ -1,4 +1,4 @@
-import { Bot, Calendar, CreditCard, FileText, FlaskConical, Pill, ShieldCheck, Stethoscope, Video } from "lucide-react";
+import { Bot, FileText, FlaskConical, Pill, Stethoscope, Video } from "lucide-react";
 
 export const features = [
   {
