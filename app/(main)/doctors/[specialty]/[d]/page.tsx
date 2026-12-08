@@ -5,14 +5,15 @@ import { useEffect, useState } from "react";
 import { getAvailableTimeSlots, getDoctorById } from "@/actions/appointments";
 import DoctorsProfile from "./_components/doctorsProfile";
 import { Loader2 } from "lucide-react";
+import type { DaySlots, DoctorSummary } from "@/lib/types";
 
 export default function DoctorProfilePage() {
   const params = useParams<{ specialty: string; d: string }>();
   const router = useRouter();
   const doctorId = params?.d;
 
-  const [doctor, setDoctor] = useState<any>(null);
-  const [days, setDays] = useState<any[]>([]);
+  const [doctor, setDoctor] = useState<DoctorSummary | null>(null);
+  const [days, setDays] = useState<DaySlots[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

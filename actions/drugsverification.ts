@@ -120,8 +120,8 @@ export async function verifyDrugByNafdac(nafdacNumberInput: string) {
           indication: item.indication || "Approved for human clinical consumption.",
         };
       }
-    } catch (err: any) {
-      console.warn("EMDEX API query failed or timed out:", err.message);
+    } catch (err: unknown) {
+      console.warn("EMDEX API query failed or timed out:", err instanceof Error ? err.message : err);
     }
   }
 

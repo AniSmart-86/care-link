@@ -15,16 +15,16 @@ export async function setAvailabilitySlots(formData: FormData) {
   if (startTime >= endTime) throw new Error("Start time must be before end time");
 
   // Remove previous unbooked slots
-  const existing = await (db.availability as any).findMany({
+  const existing = await db.availability.findMany({
     where: { doctorId: user.id },
     include: { appointment: true },
   });
-  const deletable = existing.filter((s: any) => !s.appointment?.length);
+  const deletable = existing.filter((s) => !s.appointment?.length);
   if (deletable.length) {
-    await (db.availability as any).deleteMany({ where: { id: { in: deletable.map((s: any) => s.id) } } });
+    await db.availability.deleteMany({ where: { id: { in: deletable.map((s) => s.id) } } });
   }
 
-  const slot = await (db.availability as any).create({
+  const slot = await db.availability.create({
     data: { doctorId: user.id, startTime, endTime, status: "AVAILABLE" },
   });
 
@@ -36,7 +36,7 @@ export async function getDoctorsAvailability() {
   const user = await getCurrentUser();
   if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
-  const slots = await (db.availability as any).findMany({
+  const slots = await db.availability.findMany({
     where: { doctorId: user.id },
     orderBy: { startTime: "asc" },
   });

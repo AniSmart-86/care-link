@@ -97,8 +97,8 @@ export const AiHealthAssistant: React.FC = () => {
         };
         setMessages((prev) => [...prev, fallbackMessage]);
       }
-    } catch (err: any) {
-      toast.error(err.message || "An error occurred during symptom assessment");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "An error occurred during symptom assessment");
     } finally {
       setLoading(false);
     }

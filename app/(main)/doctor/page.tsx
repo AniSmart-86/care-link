@@ -31,7 +31,7 @@ const DoctorDashboard = async () => {
   ]);
 
   const slots =
-    availabilityData.slots?.map((slot: any) => ({
+    availabilityData.slots?.map((slot: { id: string; startTime: Date; endTime: Date }) => ({
       id: slot.id,
       startTime: slot.startTime.toISOString(),
       endTime: slot.endTime.toISOString(),

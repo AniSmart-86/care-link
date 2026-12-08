@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
 import useFetch from "@/hooks/useFetch";
 import { Check, ExternalLink, FileText, Loader2, Medal, Stethoscope, User, X } from "lucide-react";
 import { format } from "date-fns";

@@ -8,11 +8,11 @@ import { formatNaira } from "@/lib/types";
 
 interface Doctor {
   id: string;
-  name: string;
+  name: string | null;
   imageUrl?: string | null;
-  specialty: string;
-  experience: string | number;
-  description: string;
+  specialty: string | null;
+  experience: string | number | null;
+  description: string | null;
   consultationFee?: number | null;
 }
 
@@ -26,7 +26,7 @@ const DoctorCard = ({ doctor }: { doctor: Doctor }) => {
           <div className="w-14 h-14 rounded-2xl bg-emerald-950/80 border border-emerald-700/40 flex items-center justify-center shrink-0 overflow-hidden">
             {doctor.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={doctor.imageUrl} alt={doctor.name} className="w-full h-full object-cover" />
+              <img src={doctor.imageUrl} alt={doctor.name || "Doctor"} className="w-full h-full object-cover" />
             ) : (
               <User className="h-7 w-7 text-emerald-400" />
             )}

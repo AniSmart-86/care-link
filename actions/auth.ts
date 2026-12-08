@@ -30,7 +30,7 @@ export async function registerAction(formData: FormData) {
 
     const role = roleInput === "DOCTOR" ? "DOCTOR" : "PATIENT";
 
-    const existingUser = await (db.user as any).findUnique({
+    const existingUser = await db.user.findUnique({
       where: { email },
     });
 
@@ -54,7 +54,7 @@ export async function registerAction(formData: FormData) {
       return { success: false, message: "Consultation fee must be at least ₦1,000." };
     }
 
-    const newUser = await (db.user as any).create({
+    const newUser = await db.user.create({
       data: {
         name,
         email,
@@ -89,9 +89,12 @@ export async function registerAction(formData: FormData) {
       redirect: role === "DOCTOR" ? (doctorComplete ? "/doctor/verification" : "/onboarding") : "/patient",
       message: "Account created successfully!",
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Register Error:", error);
-    return { success: false, message: error.message || "Failed to create account." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to create account.",
+    };
   }
 }
 
@@ -100,7 +103,7 @@ export async function loginAction(formData: FormData) {
     const email = getString(formData, "email").toLowerCase();
     const password = getString(formData, "password");
 
-    const user = await (db.user as any).findUnique({
+    const user = await db.user.findUnique({
       where: { email },
     });
 
@@ -172,9 +175,12 @@ export async function loginAction(formData: FormData) {
       redirect: redirectUrl,
       message: "Login successful!",
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Login Error:", error);
-    return { success: false, message: error.message || "An unexpected error occurred during login." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "An unexpected error occurred during login.",
+    };
   }
 }
 
@@ -182,7 +188,7 @@ export async function forgotPasswordAction(formData: FormData) {
   try {
     const email = getString(formData, "email").toLowerCase();
 
-    const user = await (db.user as any).findUnique({
+    const user = await db.user.findUnique({
       where: { email },
     });
 
@@ -196,7 +202,7 @@ export async function forgotPasswordAction(formData: FormData) {
     const resetToken = crypto.randomBytes(32).toString("hex");
     const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-    await (db.user as any).update({
+    await db.user.update({
       where: { id: user.id },
       data: {
         resetPasswordToken: resetToken,
@@ -208,13 +214,13 @@ export async function forgotPasswordAction(formData: FormData) {
 
     await sendEmail({
       to: user.email,
-      subject: "DocLink Password Reset Request",
+      subject: "NduLinka Password Reset Request",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-          <h2 style="color: #059669;">DocLink Telehealth</h2>
+          <h2 style="color: #059669;">NduLinka Telehealth</h2>
           <h3>Password Reset Request</h3>
           <p>Hello ${user.name || "User"},</p>
-          <p>We received a request to reset your password for your DocLink account. Click the button below to choose a new password:</p>
+          <p>We received a request to reset your password for your NduLinka account. Click the button below to choose a new password:</p>
           <div style="margin: 25px 0;">
             <a href="${resetUrl}" style="background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
               Reset My Password
@@ -233,9 +239,12 @@ export async function forgotPasswordAction(formData: FormData) {
       message: "If an account matches that email, a password reset link has been dispatched.",
       resetUrlPreview: process.env.NODE_ENV !== "production" ? resetUrl : undefined,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Forgot Password Error:", error);
-    return { success: false, message: error.message || "Failed to process password reset." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to process password reset.",
+    };
   }
 }
 
@@ -253,7 +262,7 @@ export async function resetPasswordAction(formData: FormData) {
       return { success: false, message: "Passwords do not match." };
     }
 
-    const user = await (db.user as any).findFirst({
+    const user = await db.user.findFirst({
       where: {
         resetPasswordToken: token,
         resetPasswordExpires: { gte: new Date() },
@@ -266,7 +275,7 @@ export async function resetPasswordAction(formData: FormData) {
 
     const hashedPassword = hashPassword(password);
 
-    await (db.user as any).update({
+    await db.user.update({
       where: { id: user.id },
       data: {
         password: hashedPassword,
@@ -281,9 +290,12 @@ export async function resetPasswordAction(formData: FormData) {
       success: true,
       message: "Your password has been reset successfully. You can now log in.",
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Reset Password Error:", error);
-    return { success: false, message: error.message || "Failed to update password." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to update password.",
+    };
   }
 }
 

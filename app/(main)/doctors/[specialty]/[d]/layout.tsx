@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function DoctorProfileLayout({ children, params }: Props) {
   const { d } = await params;
-  let doctor: any = null;
+  let doctor: Awaited<ReturnType<typeof getDoctorById>>["doctor"] | null = null;
 
   try {
     const res = await getDoctorById(d);

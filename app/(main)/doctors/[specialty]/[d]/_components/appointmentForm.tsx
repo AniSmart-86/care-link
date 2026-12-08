@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatNaira } from "@/lib/types";
+import type { DaySlot } from "@/lib/types";
 import { format } from "date-fns";
 import { ArrowLeft, Banknote, Calendar, Clock, CreditCard, Loader2, ShieldCheck } from "lucide-react";
 import React, { useState } from "react";
@@ -15,13 +16,12 @@ interface AppointmentFormProps {
   doctorId: string;
   doctorName?: string;
   consultationFee: number;
-  slot: {
-    startTime: Date;
-    endTime: Date;
-    formatted: string;
-  };
+  slot: DaySlot;
   onBack: () => void;
 }
+
+const toDate = (value: string | Date): Date =>
+  value instanceof Date ? value : new Date(value);
 
 const AppointmentForm: React.FC<AppointmentFormProps> = ({
   doctorId,
@@ -42,8 +42,8 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
     try {
       const formData = new FormData();
       formData.append("doctorId", doctorId);
-      formData.append("startTime", new Date(slot.startTime).toISOString());
-      formData.append("endTime", new Date(slot.endTime).toISOString());
+      formData.append("startTime", toDate(slot.startTime).toISOString());
+      formData.append("endTime", toDate(slot.endTime).toISOString());
       formData.append("description", description);
 
       const res = await bookAppointment(formData);
@@ -72,7 +72,7 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
           <div className="flex items-center text-gray-300">
             <Calendar className="h-4 w-4 text-emerald-400 mr-2" />
             <span className="font-medium text-white">
-              {format(new Date(slot.startTime), "EEEE, MMMM d, yyyy")}
+              {format(toDate(slot.startTime), "EEEE, MMMM d, yyyy")}
             </span>
           </div>
           {doctorName && (

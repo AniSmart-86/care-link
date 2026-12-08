@@ -35,8 +35,8 @@ export async function sendEmail({ to, subject, html }: SendEmailParams) {
     }
 
     return { success: true, data };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Resend Mail Network Error]:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: error instanceof Error ? error.message : "Mail network error" };
   }
 }

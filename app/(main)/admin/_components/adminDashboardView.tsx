@@ -30,6 +30,12 @@ import {
 } from "@/actions/admin";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import type {
+  AppointmentRecord,
+  DoctorSummary,
+  PatientSummary,
+  WithdrawalRecord,
+} from "@/lib/types";
 
 interface AdminDashboardViewProps {
   stats: {
@@ -43,11 +49,11 @@ interface AdminDashboardViewProps {
     totalPayouts: number;
     totalWithdrawalRequests: number;
   };
-  pendingDoctors: any[];
-  verifiedDoctors: any[];
-  patients: any[];
-  appointments: any[];
-  withdrawals: any[];
+  pendingDoctors: DoctorSummary[];
+  verifiedDoctors: DoctorSummary[];
+  patients: PatientSummary[];
+  appointments: AppointmentRecord[];
+  withdrawals: WithdrawalRecord[];
 }
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
@@ -340,7 +346,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                               size="sm"
                               variant="outline"
                               disabled={processingId === doc.id}
-                              onClick={() => handleSuspendDoctor(doc.id, doc.name)}
+                              onClick={() => handleSuspendDoctor(doc.id, doc.name || "Specialist")}
                               className="h-7 text-xs border-red-900/40 text-red-400 hover:bg-red-950/30"
                             >
                               Suspend

@@ -27,41 +27,30 @@ import React, { useState } from "react";
 import SlotPicker from "./slotPicker";
 import AppointmentForm from "./appointmentForm";
 import { formatNaira } from "@/lib/types";
+import type { DaySlot, DaySlots } from "@/lib/types";
 
 interface Doctor {
   id: string;
-  name: string;
-  imageUrl: string | null;
-  specialty: string;
-  experience: number;
-  description: string;
+  name: string | null;
+  imageUrl?: string | null;
+  specialty: string | null;
+  experience: number | null;
+  description: string | null;
   consultationFee?: number | null;
-}
-
-interface Slot {
-  startTime: Date;
-  endTime: Date;
-  formatted: string;
-}
-
-interface Day {
-  date: string;
-  displayDate: string;
-  slots: Slot[];
 }
 
 interface Props {
   doctor: Doctor;
-  availableDays: Day[];
+  availableDays: DaySlots[];
 }
 
 const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
   const [showBooking, setShowBooking] = useState(true);
-  const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<DaySlot | null>(null);
 
   const fee = doctor.consultationFee ?? 1000;
 
-  const handleSlotSelect = (slot: Slot) => {
+  const handleSlotSelect = (slot: DaySlot) => {
     setSelectedSlot(slot);
   };
 
@@ -87,7 +76,7 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={doctor.imageUrl}
-                      alt={doctor.name}
+                      alt={doctor.name || "doc image"}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -213,7 +202,7 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
                     ) : (
                       <AppointmentForm
                         doctorId={doctor.id.toString()}
-                        doctorName={doctor.name}
+                        doctorName={doctor.name || "Doctor"}
                         consultationFee={fee}
                         slot={selectedSlot}
                         onBack={() => setSelectedSlot(null)}

@@ -172,8 +172,8 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
       } else {
         toast.error(res.message || "Analysis failed.");
       }
-    } catch (err: any) {
-      toast.error(err.message || "Error analyzing lab result.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Error analyzing lab result.");
     } finally {
       setAnalyzing(false);
     }

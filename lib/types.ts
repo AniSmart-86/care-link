@@ -21,3 +21,107 @@ export function calculateWithdrawalBreakdown(requestedAmount: number) {
     feePercentage: 5,
   };
 }
+
+export interface DoctorSummary {
+  id: string;
+  name: string | null;
+  email: string;
+  imageUrl?: string | null;
+  specialty: string | null;
+  experience: number | null;
+  credentialUrl: string | null;
+  description: string | null;
+  consultationFee?: number | null;
+  totalEarnings?: number | null;
+  availableBalance?: number | null;
+  verificationStatus?: string | null;
+  createdAt: Date | string;
+  doctorAppointments?: { id: string; status: string; amountPaid: number }[];
+}
+
+export interface PatientSummary {
+  id: string;
+  name: string | null;
+  email: string;
+  phone?: string | null;
+  createdAt: Date | string;
+  patientAppointments?: { id: string; status: string; amountPaid: number; createdAt: Date | string }[];
+}
+
+export interface TransactionRecord {
+  id: string;
+  amount: number;
+  type: string;
+  reference?: string | null;
+  description: string | null;
+  createdAt: Date | string;
+}
+
+export interface WithdrawalRecord {
+  id: string;
+  doctorId?: string;
+  requestedAmount: number;
+  platformFee: number;
+  netAmount: number;
+  status: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  createdAt: Date | string;
+  doctor?: {
+    id: string;
+    name: string | null;
+    email: string;
+    specialty?: string | null;
+  } | null;
+}
+
+export interface AppointmentRecord {
+  id: string;
+  patientId?: string;
+  doctorId?: string;
+  startTime: Date | string;
+  endTime: Date | string;
+  status: string;
+  isPaid?: boolean;
+  amountPaid?: number | null;
+  paymentReference?: string | null;
+  videoSessionId?: string | null;
+  videoSessionToken?: string | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
+  cancelledAt?: Date | string | null;
+  refundStatus?: string;
+  refundUpdatedAt?: Date | string | null;
+  patientDescription?: string | null;
+  notes?: string | null;
+  createdAt?: Date | string;
+  patient?: {
+    id?: string;
+    name: string | null;
+    email: string;
+    phone?: string | null;
+    imageUrl?: string | null;
+  } | null;
+  doctor?: {
+    id: string;
+    name: string | null;
+    email: string;
+    imageUrl?: string | null;
+    specialty: string | null;
+    consultationFee?: number | null;
+  } | null;
+}
+
+export interface DaySlot {
+  startTime: Date | string;
+  endTime: Date | string;
+  formatted: string;
+  day: string;
+}
+
+export interface DaySlots {
+  date: string;
+  displayDate: string;
+  slots: DaySlot[];
+}

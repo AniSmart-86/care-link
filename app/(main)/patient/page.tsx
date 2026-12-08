@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { getCurrentUser } from "@/actions/user";
 import { getPatientAppointments } from "@/actions/patient";
 import { getPatientLabReports } from "@/actions/lab-analyzer";
@@ -29,17 +30,19 @@ export default async function PatientPage() {
   ]);
 
   return (
-    <PatientDashboardView
-      user={{
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        imageUrl: user.imageUrl,
-        transactions: user.transactions || [],
-      }}
-      appointments={appointments || []}
-      labReports={reports || []}
-    />
+    <Suspense fallback={null}>
+      <PatientDashboardView
+        user={{
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          imageUrl: user.imageUrl,
+          transactions: user.transactions || [],
+        }}
+        appointments={appointments || []}
+        labReports={reports || []}
+      />
+    </Suspense>
   );
 }

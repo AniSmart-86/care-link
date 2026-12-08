@@ -52,7 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dynamic verified doctor profiles
   let doctorRoutes: MetadataRoute.Sitemap = [];
   try {
-    const verifiedDoctors = await (db.user as any).findMany({
+    const verifiedDoctors = await db.user.findMany({
       where: {
         role: "DOCTOR",
         verificationStatus: "VERIFIED",
@@ -65,12 +65,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       },
     });
 
-    doctorRoutes = verifiedDoctors.map((doc: any) => ({
-      url: `${baseUrl}/doctors/${encodeURIComponent(doc.specialty)}/${doc.id}`,
-      lastModified: doc.updatedAt || now,
-      changeFrequency: "weekly",
-      priority: 0.7,
-    }));
+    doctorRoutes = verifiedDoctors
+      .filter((doc): doc is { id: string; specialty: string; updatedAt: Date } => Boolean(doc.specialty))
+      .map((doc) => ({
+        url: `${baseUrl}/doctors/${encodeURIComponent(doc.specialty)}/${doc.id}`,
+        lastModified: doc.updatedAt || now,
+        changeFrequency: "weekly",
+        priority: 0.7,
+      }));
   } catch (err) {
     console.warn("[Sitemap] Could not query verified doctors dynamically:", err);
   }

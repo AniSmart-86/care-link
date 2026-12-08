@@ -1,8 +1,8 @@
 import { ReactNode } from "react";
 
 export const metadata = {
-  title: "Patient Dashboard - DocLink Telehealth",
-  description: "Manage your consultations, check symptoms with AI, verify medications, and monitor your credits.",
+  title: "Patient Dashboard - NduLinka Telehealth",
+  description: "Analyze lab results, manage printable health histories, verify medications, and book consultations.",
 };
 
 export default function PatientLayout({ children }: { children: ReactNode }) {

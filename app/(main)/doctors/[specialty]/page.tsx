@@ -5,12 +5,13 @@ import { getDoctorsBySpecialty } from "@/actions/doctor";
 import DoctorCard from "@/components/doctorCard";
 import PageHeader from "@/components/page.header";
 import { redirect, useParams } from "next/navigation";
+import type { DoctorSummary } from "@/lib/types";
 
 export default function SpecialtyPage() {
   const params = useParams();
   const { specialty } = params;
 
-  const [doctors, setDoctors] = useState<any[]>([]);
+  const [doctors, setDoctors] = useState<DoctorSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 

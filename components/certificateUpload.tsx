@@ -51,8 +51,8 @@ export const CertificateUpload: React.FC<CertificateUploadProps> = ({
         }
         toast.error(data.message || "Failed to upload certificate.");
       }
-    } catch (err: any) {
-      toast.error(err.message || "Upload failed.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Upload failed.");
     } finally {
       setUploading(false);
     }

@@ -5,8 +5,8 @@ import { getCurrentUser } from '@/actions/user';
 
 
 export const metadata = {
-    title: 'Onboarding - DocLink',
-    description: 'Complete your onboarding process to access all features of DocLink',
+    title: 'Onboarding - NduLinka',
+    description: 'Complete your onboarding process to access all features of NduLinka',
     };
 
 
@@ -17,7 +17,7 @@ const OnboardingLayout = async({children}:{children: ReactNode}) => {
   if(user){
     // Redirect if user is already onboarded
     if(user.role === "PATIENT"){
-        redirect("/doctors");
+        redirect("/patient");
      
     } else if(user.role === "DOCTOR"){
         if(user.verificationStatus === "VERIFIED"){

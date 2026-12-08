@@ -34,19 +34,19 @@ function getVonageClient() {
 async function createVideoSession(): Promise<string> {
   const vonage = getVonageClient();
   if (!vonage) {
-    return `doclink-room-${crypto.randomBytes(8).toString("hex")}`;
+    return `ndulinka-room-${crypto.randomBytes(8).toString("hex")}`;
   }
   try {
     const session = await vonage.video.createSession({ mediaMode: MediaMode.ROUTED });
     return session.sessionId;
   } catch (err) {
     console.warn("Vonage createSession failed, using fallback session id:", err);
-    return `doclink-room-${crypto.randomBytes(8).toString("hex")}`;
+    return `ndulinka-room-${crypto.randomBytes(8).toString("hex")}`;
   }
 }
 
 export async function getDoctorById(doctorId: string) {
-  const doctor = await (db.user as any).findUnique({
+  const doctor = await db.user.findUnique({
     where: {
       id: doctorId,
       role: "DOCTOR",
@@ -58,12 +58,12 @@ export async function getDoctorById(doctorId: string) {
 }
 
 export async function getAvailableTimeSlots(doctorId: string) {
-  const doctor = await (db.user as any).findUnique({
+  const doctor = await db.user.findUnique({
     where: { id: doctorId, role: "DOCTOR", verificationStatus: "VERIFIED" },
   });
   if (!doctor) throw new Error("Doctor not found or not verified");
 
-  const availability = await (db.availability as any).findFirst({
+  const availability = await db.availability.findFirst({
     where: { doctorId: doctor.id, status: "AVAILABLE" },
   });
   if (!availability) {
@@ -74,7 +74,7 @@ export async function getAvailableTimeSlots(doctorId: string) {
   const days = [now, addDays(now, 1), addDays(now, 2), addDays(now, 3)];
   const lastDay = endOfDay(days[3]);
 
-  const existingAppointments = await (db.appointment as any).findMany({
+  const existingAppointments = await db.appointment.findMany({
     where: {
       doctorId: doctor.id,
       status: "SCHEDULED",
@@ -106,7 +106,7 @@ export async function getAvailableTimeSlots(doctorId: string) {
         continue;
       }
 
-      const overlaps = existingAppointments.some((a: any) => {
+      const overlaps = existingAppointments.some((a) => {
         const aStart = new Date(a.startTime);
         const aEnd = new Date(a.endTime);
         return (
@@ -150,14 +150,14 @@ export async function bookAppointment(formData: FormData) {
   const endTime = getDate(formData, "endTime");
   const patientDescription = getOptionalString(formData, "description");
 
-  const doctor = await (db.user as any).findUnique({
+  const doctor = await db.user.findUnique({
     where: { id: doctorId, role: "DOCTOR", verificationStatus: "VERIFIED" },
   });
   if (!doctor) throw new Error("Doctor not found or not verified");
 
   const consultationFee = Number(doctor.consultationFee || 15000);
 
-  const overlapping = await (db.appointment as any).findFirst({
+  const overlapping = await db.appointment.findFirst({
     where: {
       doctorId,
       status: "SCHEDULED",
@@ -173,7 +173,7 @@ export async function bookAppointment(formData: FormData) {
   const sessionId = await createVideoSession();
   const paymentReference = `DOC-${Date.now()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
-  const appointment = await (db.appointment as any).create({
+  const appointment = await db.appointment.create({
     data: {
       patientId: patient.id,
       doctorId: doctor.id,
@@ -223,9 +223,9 @@ export async function bookAppointment(formData: FormData) {
         };
       }
       throw new Error(data.message || "Failed to initialize Paystack checkout.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Paystack Init Error:", err);
-      throw new Error(err.message || "Unable to connect to Paystack payment gateway.");
+      throw new Error(err instanceof Error ? err.message : "Unable to connect to Paystack payment gateway.");
     }
   }
 
@@ -246,7 +246,7 @@ export async function generateVideoSession(formData: FormData) {
   const appointmentId = (formData.get("appointmentId") || formData.get("appointment")) as string;
   if (!appointmentId) throw new Error("appointmentId is required");
 
-  const appointment = await (db.appointment as any).findUnique({ where: { id: appointmentId } });
+  const appointment = await db.appointment.findUnique({ where: { id: appointmentId } });
   if (!appointment) throw new Error("Appointment not found");
 
   if (appointment.doctorId !== user.id && appointment.patientId !== user.id) {
@@ -278,7 +278,7 @@ export async function generateVideoSession(formData: FormData) {
     });
   }
 
-  await (db.appointment as any).update({
+  await db.appointment.update({
     where: { id: appointmentId },
     data: { videoSessionToken: token },
   });
@@ -290,7 +290,7 @@ export async function getAppointmentDetails(appointmentId: string) {
   const user = await getCurrentUser();
   if (!user) throw new Error("Unauthorized");
 
-  const appointment = await (db.appointment as any).findUnique({
+  const appointment = await db.appointment.findUnique({
     where: { id: appointmentId },
     include: {
       patient: { select: { id: true, name: true, email: true, imageUrl: true } },

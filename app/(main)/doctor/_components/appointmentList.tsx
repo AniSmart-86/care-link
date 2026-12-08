@@ -36,7 +36,7 @@ const AppointmentList: React.FC<AppointmentListProps> = ({ appointments }) => {
             </h3>
 
             <p className="text-muted-foreground">
-              You don't have any scheduled appointments yet. Make sure you have set
+              You don&apos;t have any scheduled appointments yet. Make sure you have set
               your availability to allow patients to book.
             </p>
           </div>

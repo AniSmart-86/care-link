@@ -38,8 +38,9 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ received: true }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Paystack Webhook Error]:", error);
-    return NextResponse.json({ error: error.message || "Webhook error" }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Webhook error";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

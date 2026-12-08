@@ -2,8 +2,8 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import db from "./prisma";
 
-const SESSION_COOKIE_NAME = "doclink_session";
-const SESSION_SECRET = process.env.SESSION_SECRET || "doclink-telehealth-session-jwt-secret-2026";
+const SESSION_COOKIE_NAME = "ndulinka_session";
+const SESSION_SECRET = process.env.SESSION_SECRET || "ndulinka-telehealth-session-jwt-secret-2026";
 const MAX_LOGIN_ATTEMPTS = 4;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes lockout
 
@@ -87,7 +87,7 @@ export async function getCurrentUser() {
   if (!payload?.userId) return null;
 
   try {
-    const user = await (db.user as any).findUnique({
+    const user = await db.user.findUnique({
       where: { id: payload.userId },
       include: {
         transactions: { orderBy: { createdAt: "desc" } },
@@ -102,7 +102,9 @@ export async function getCurrentUser() {
 }
 
 // --- 5. 4-Attempt Login Limit & Lockout Logic ---
-export function checkAccountLockout(user: any): { isLocked: boolean; minutesRemaining: number } {
+export function checkAccountLockout(user: {
+  lockedUntil?: Date | string | null;
+}): { isLocked: boolean; minutesRemaining: number } {
   if (!user.lockedUntil) {
     return { isLocked: false, minutesRemaining: 0 };
   }
@@ -118,7 +120,10 @@ export function checkAccountLockout(user: any): { isLocked: boolean; minutesRema
   return { isLocked: false, minutesRemaining: 0 };
 }
 
-export async function handleFailedLoginAttempt(user: any): Promise<{
+export async function handleFailedLoginAttempt(user: {
+  id: string;
+  failedLoginAttempts?: number | null;
+}): Promise<{
   isLocked: boolean;
   attemptsRemaining: number;
   minutesRemaining: number;
@@ -127,7 +132,7 @@ export async function handleFailedLoginAttempt(user: any): Promise<{
 
   if (currentAttempts >= MAX_LOGIN_ATTEMPTS) {
     const lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
-    await (db.user as any).update({
+    await db.user.update({
       where: { id: user.id },
       data: {
         failedLoginAttempts: currentAttempts,
@@ -141,7 +146,7 @@ export async function handleFailedLoginAttempt(user: any): Promise<{
     };
   }
 
-  await (db.user as any).update({
+  await db.user.update({
     where: { id: user.id },
     data: {
       failedLoginAttempts: currentAttempts,
@@ -156,7 +161,7 @@ export async function handleFailedLoginAttempt(user: any): Promise<{
 }
 
 export async function handleSuccessfulLogin(userId: string) {
-  await (db.user as any).update({
+  await db.user.update({
     where: { id: userId },
     data: {
       failedLoginAttempts: 0,

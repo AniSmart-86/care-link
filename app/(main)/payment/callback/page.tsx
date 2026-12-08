@@ -1,25 +1,23 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { verifyPaystackPaymentAction } from "@/actions/payment";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Calendar, CheckCircle2, Loader2, Mail, ShieldCheck, XCircle, ArrowRight } from "lucide-react";
+import { Calendar, CheckCircle2, Loader2, Mail, XCircle, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { formatNaira } from "@/lib/types";
+import { formatNaira, type AppointmentRecord } from "@/lib/types";
 
-export default function PaymentCallbackPage() {
+function PaymentCallbackContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const reference = searchParams.get("reference") || searchParams.get("trxref") || "";
   const isSimulated = searchParams.get("simulated") === "true";
 
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [message, setMessage] = useState("");
-  const [appointment, setAppointment] = useState<any>(null);
+  const [appointment, setAppointment] = useState<AppointmentRecord | null>(null);
 
   useEffect(() => {
     async function verify() {
@@ -38,9 +36,9 @@ export default function PaymentCallbackPage() {
           setStatus("error");
           setMessage(res.message || "Payment verification failed.");
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         setStatus("error");
-        setMessage(err.message || "An error occurred while verifying your payment.");
+        setMessage(err instanceof Error ? err.message : "An error occurred while verifying your payment.");
       }
     }
 
@@ -154,5 +152,19 @@ export default function PaymentCallbackPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+export default function PaymentCallbackPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background flex items-center justify-center px-4 py-24">
+          <Loader2 className="h-10 w-10 text-emerald-400 animate-spin" />
+        </div>
+      }
+    >
+      <PaymentCallbackContent />
+    </Suspense>
   );
 }

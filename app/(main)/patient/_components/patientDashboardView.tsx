@@ -25,7 +25,6 @@ import {
   Pill,
   Plus,
   Receipt,
-  ShieldCheck,
   Sparkles,
   Stethoscope,
   Table as TableIcon,
@@ -34,7 +33,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { formatNaira } from "@/lib/types";
+import { formatNaira, type AppointmentRecord, type TransactionRecord } from "@/lib/types";
 import { LabAnalysisResult } from "@/actions/lab-analyzer";
 
 interface PatientDashboardViewProps {
@@ -44,16 +43,9 @@ interface PatientDashboardViewProps {
     email: string;
     phone?: string | null;
     imageUrl: string | null;
-    transactions: {
-      id: string;
-      amount: number;
-      type: string;
-      reference?: string | null;
-      description: string | null;
-      createdAt: Date | string;
-    }[];
+    transactions: TransactionRecord[];
   };
-  appointments: any[];
+  appointments: AppointmentRecord[];
   labReports: LabAnalysisResult[];
 }
 

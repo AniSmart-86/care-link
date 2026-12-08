@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail";
 import { calculateWithdrawalBreakdown, formatNaira } from "@/lib/types";
 import { getString } from "@/lib/utils/form";
+import type { Prisma } from "@/lib/generated/prisma";
 import { revalidatePath } from "next/cache";
 
 export async function requestWithdrawalAction(formData: FormData) {
@@ -34,7 +35,7 @@ export async function requestWithdrawalAction(formData: FormData) {
 
     const breakdown = calculateWithdrawalBreakdown(requestedAmount);
 
-    const withdrawal = await db.$transaction(async (tx: any) => {
+    const withdrawal = await db.$transaction(async (tx: Prisma.TransactionClient) => {
       // Deduct gross requested amount from doctor's available balance
       await tx.user.update({
         where: { id: user.id },
@@ -110,8 +111,11 @@ export async function requestWithdrawalAction(formData: FormData) {
       breakdown,
       message: `Withdrawal submitted! You will receive ${formatNaira(breakdown.netAmount)} after the 5% platform fee.`,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Withdrawal Request Error:", error);
-    return { success: false, message: error.message || "Failed to process withdrawal request." };
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to process withdrawal request.",
+    };
   }
 }

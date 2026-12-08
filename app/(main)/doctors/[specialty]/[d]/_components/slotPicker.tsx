@@ -3,37 +3,28 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Slot } from '@radix-ui/react-slot';
 import { format } from 'date-fns';
 import { ChevronRight, Clock } from 'lucide-react';
 import React, { useState } from 'react'
-
-type Slot = {
-    startTime: Date;
-    endTime: Date;
-    formatted: string;
-};
-
-type Day = {
-  date: string;
-  slots: Slot[];
-displayDate: string;
-};
+import type { DaySlot, DaySlots } from "@/lib/types";
 
 type SlotPickerProps = {
-  days: Day[];
-  onSelectSlot: (slot: Slot) => void;
+  days: DaySlots[];
+  onSelectSlot: (slot: DaySlot) => void;
 };
+
+const toDate = (value: string | Date): Date =>
+  value instanceof Date ? value : new Date(value);
 
 const SlotPicker = ({days, onSelectSlot}: SlotPickerProps) => {
 
-    const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
+    const [selectedSlot, setSelectedSlot] = useState<DaySlot | null>(null);
 
     const firstDayWithSlots = days.find((day)=> day.slots.length > 0)?.date || days[0]?.date;
 
     const [activeTab, setActiveTab] = useState(firstDayWithSlots);
 
-    const handleSlotSelect = (slot:Slot)=>{
+    const handleSlotSelect = (slot:DaySlot)=>{
         setSelectedSlot(slot);
     };
 
@@ -87,18 +78,36 @@ const SlotPicker = ({days, onSelectSlot}: SlotPickerProps) => {
                                     <h3 className='text-lg font-medium text-white mb-2'>{day.displayDate}</h3>
 
                                 <div className='grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2'>
-                                {day.slots.map((slot:Slot)=>(
-                                    <Card key={slot.startTime.toISOString()} 
+                                {day.slots.map((slot:DaySlot)=>(
+                                    <Card key={toDate(slot.startTime).toISOString()} 
                                     className={`border-emerald-900/20 cursor-pointer transition-all
-                                     ${selectedSlot?.startTime === slot.startTime ? "bg-emerald-900/30 border-emerald-600" : "hover:border-emerald-700/40"}`}
+                                     ${
+                                       selectedSlot &&
+                                       toDate(selectedSlot.startTime).getTime() ===
+                                         toDate(slot.startTime).getTime()
+                                         ? "bg-emerald-900/30 border-emerald-600"
+                                         : "hover:border-emerald-700/40"
+                                     }`}
                                      onClick={()=>handleSlotSelect(slot)}>
 
                                         <CardContent className='p-3 flex items-centerr'>
-                                            <Clock className={`h-4 w-4 mr-2 ${selectedSlot?.startTime === slot.startTime ? "text-emerald-400" : "text-muted-foreground"}`}
+                                            <Clock className={`h-4 w-4 mr-2 ${
+                                              selectedSlot &&
+                                              toDate(selectedSlot.startTime).getTime() ===
+                                                toDate(slot.startTime).getTime()
+                                                ? "text-emerald-400"
+                                                : "text-muted-foreground"
+                                            }`}
                                             />
 
-                                            <span className={selectedSlot?.startTime === slot.startTime ? "text-white" : "text-muted-foreground"}>
-                                                {format(new Date(slot.startTime), "h:mm a")}
+                                            <span className={
+                                              selectedSlot &&
+                                              toDate(selectedSlot.startTime).getTime() ===
+                                                toDate(slot.startTime).getTime()
+                                                ? "text-white"
+                                                : "text-muted-foreground"
+                                            }>
+                                                {format(toDate(slot.startTime), "h:mm a")}
                                             </span>
                                         </CardContent>
                                     </Card>

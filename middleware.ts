@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const SESSION_COOKIE_NAME = "doclink_session";
-const SESSION_SECRET = process.env.SESSION_SECRET || "doclink-telehealth-session-jwt-secret-2026";
+const SESSION_COOKIE_NAME = "ndulinka_session";
+const SESSION_SECRET = process.env.SESSION_SECRET || "ndulinka-telehealth-session-jwt-secret-2026";
 
 async function verifyEdgeToken(token: string, secret: string) {
   try {

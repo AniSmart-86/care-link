@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ReactNode } from "react";
 
 export const metadata = {
-  title: "Admin Dashboard - DocLink Platform Governance",
+  title: "Admin Dashboard - NduLinka Platform Governance",
   description: "Platform management, doctor verification reviews, and clinical operations.",
 };
 

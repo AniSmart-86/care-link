@@ -1,11 +1,12 @@
 import db from "./prisma";
 import { sendEmail } from "./mail";
-import { formatNaira } from "./types";
+import { formatNaira, type AppointmentRecord } from "./types";
+import type { Prisma } from "@/lib/generated/prisma";
 import { format } from "date-fns";
 
 export type PaymentConfirmationResult =
   | { success: false; message: string }
-  | { success: true; appointment: any; alreadyConfirmed?: boolean };
+  | { success: true; appointment: AppointmentRecord; alreadyConfirmed?: boolean };
 
 export async function confirmAppointmentPayment(
   reference: string,
@@ -15,7 +16,7 @@ export async function confirmAppointmentPayment(
     return { success: false, message: "Missing payment reference." };
   }
 
-  const appointment = await (db.appointment as any).findFirst({
+  const appointment = await db.appointment.findFirst({
     where: { paymentReference: reference },
     include: {
       patient: true,
@@ -38,7 +39,7 @@ export async function confirmAppointmentPayment(
       : appointment.amountPaid || appointment.doctor?.consultationFee || 15000;
 
   // Atomic transaction: confirm payment, update doctor earnings, log transactions
-  const updatedAppointment = await db.$transaction(async (tx: any) => {
+  const updatedAppointment = await db.$transaction(async (tx: Prisma.TransactionClient) => {
     const updated = await tx.appointment.update({
       where: { id: appointment.id },
       data: {
@@ -102,7 +103,7 @@ export async function confirmAppointmentPayment(
       subject: `Booking Confirmed: Dr. ${updatedAppointment.doctor?.name || "Doctor"} (${dateStr})`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 10px; background-color: #ffffff; color: #1e293b;">
-          <h2 style="color: #059669; margin-bottom: 4px;">DocLink Telehealth</h2>
+          <h2 style="color: #059669; margin-bottom: 4px;">NduLinka Telehealth</h2>
           <p style="color: #64748b; font-size: 13px; margin-top: 0;">Appointment Confirmation Receipt</p>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
           <p>Hello <strong>${updatedAppointment.patient.name || "Patient"}</strong>,</p>
@@ -134,7 +135,7 @@ export async function confirmAppointmentPayment(
       subject: `New Paid Appointment: ${updatedAppointment.patient?.name || "Patient"} (${dateStr})`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 10px; background-color: #ffffff; color: #1e293b;">
-          <h2 style="color: #059669; margin-bottom: 4px;">DocLink Telehealth</h2>
+          <h2 style="color: #059669; margin-bottom: 4px;">NduLinka Telehealth</h2>
           <p style="color: #64748b; font-size: 13px; margin-top: 0;">New Confirmed Patient Consultation</p>
           <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
           <p>Hello <strong>Dr. ${updatedAppointment.doctor.name || "Physician"}</strong>,</p>

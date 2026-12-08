@@ -7,13 +7,14 @@ import { formatNaira } from "@/lib/types";
 import { revalidatePath } from "next/cache";
 import { getString, getOptionalString } from "@/lib/utils/form";
 import { format } from "date-fns";
+import type { $Enums, Prisma } from "@/lib/generated/prisma";
 
 export async function getPatientAppointments() {
   try {
     const user = await getCurrentUser();
     if (!user) throw new Error("Unauthorized");
 
-    const appointments = await (db.appointment as any).findMany({
+    const appointments = await db.appointment.findMany({
       where: { patientId: user.id },
       include: {
         doctor: {
@@ -31,8 +32,11 @@ export async function getPatientAppointments() {
     });
 
     return { appointments, error: null };
-  } catch (error: any) {
-    return { appointments: [], error: error.message };
+  } catch (error: unknown) {
+    return {
+      appointments: [],
+      error: error instanceof Error ? error.message : "Failed to load appointments",
+    };
   }
 }
 
@@ -40,12 +44,12 @@ export async function getDoctorAppointment(statusFilter?: "ALL" | "SCHEDULED" | 
   const user = await getCurrentUser();
   if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
-  const whereClause: any = { doctorId: user.id };
+  const whereClause: Prisma.AppointmentWhereInput = { doctorId: user.id };
   if (statusFilter && statusFilter !== "ALL") {
-    whereClause.status = statusFilter;
+    whereClause.status = statusFilter as $Enums.AppointmentStatus;
   }
 
-  const appointments = await (db.appointment as any).findMany({
+  const appointments = await db.appointment.findMany({
     where: whereClause,
     include: {
       patient: {
@@ -69,7 +73,7 @@ export async function cancelAppointment(formData: FormData) {
       ? "Doctor is unavailable for the scheduled slot."
       : "Cancelled by patient.");
 
-  const appointment = await (db.appointment as any).findUnique({
+  const appointment = await db.appointment.findUnique({
     where: { id: appointmentId },
     include: { patient: true, doctor: true },
   });
@@ -83,7 +87,7 @@ export async function cancelAppointment(formData: FormData) {
   const amountPaid = Number(appointment.amountPaid || appointment.doctor?.consultationFee || 0);
   const shouldRefundPending = isPaid && amountPaid > 0;
 
-  await db.$transaction(async (tx: any) => {
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.appointment.update({
       where: { id: appointmentId },
       data: {
@@ -115,19 +119,17 @@ export async function cancelAppointment(formData: FormData) {
         },
       });
 
-      if (tx.financialTransaction) {
-        await tx.financialTransaction.create({
-          data: {
-            userId: appointment.doctorId,
-            amount: -amountPaid,
-            type: "APPOINTMENT_REFUND",
-            reference: appointment.paymentReference || appointment.id,
-            description: `Consultation cancelled (${user.role}) — Refund Pending to ${
-              appointment.patient?.name || "Patient"
-            }`,
-          },
-        });
-      }
+      await tx.financialTransaction.create({
+        data: {
+          userId: appointment.doctorId,
+          amount: -amountPaid,
+          type: "APPOINTMENT_REFUND",
+          reference: appointment.paymentReference || appointment.id,
+          description: `Consultation cancelled (${user.role}) — Refund Pending to ${
+            appointment.patient?.name || "Patient"
+          }`,
+        },
+      });
     }
   });
 
@@ -139,7 +141,7 @@ export async function cancelAppointment(formData: FormData) {
       subject: `Appointment Cancelled — ${shouldRefundPending ? "Refund Pending" : "Notice"}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 10px;">
-          <h2 style="color: #059669;">DocLink Healthcare</h2>
+          <h2 style="color: #059669;">NduLinka Healthcare</h2>
           <h3>Consultation Cancellation Notice</h3>
           <p>Hello <strong>${appointment.patient.name || "Patient"}</strong>,</p>
           <p>Your scheduled consultation with <strong>Dr. ${appointment.doctor?.name}</strong> on <strong>${dateStr}</strong> has been cancelled by ${
@@ -175,12 +177,12 @@ export async function addAppointmentNotes(formData: FormData) {
   const appointmentId = getString(formData, "appointmentId");
   const notes = getString(formData, "notes");
 
-  const appointment = await (db.appointment as any).findUnique({
+  const appointment = await db.appointment.findUnique({
     where: { id: appointmentId, doctorId: user.id },
   });
   if (!appointment) throw new Error("No appointment found");
 
-  const updated = await (db.appointment as any).update({
+  const updated = await db.appointment.update({
     where: { id: appointmentId },
     data: { notes },
   });
@@ -196,7 +198,7 @@ export async function markAppointmentCompleted(formData: FormData) {
 
   const appointmentId = getString(formData, "appointmentId");
 
-  const appointment = await (db.appointment as any).findUnique({
+  const appointment = await db.appointment.findUnique({
     where: { id: appointmentId, doctorId: user.id },
     include: { patient: true },
   });
@@ -210,7 +212,7 @@ export async function markAppointmentCompleted(formData: FormData) {
   const end = new Date(appointment.endTime);
   if (now < end) throw new Error("Cannot mark appointment as completed before the scheduled end time");
 
-  const updated = await (db.appointment as any).update({
+  const updated = await db.appointment.update({
     where: { id: appointmentId },
     data: { status: "COMPLETED" },
   });

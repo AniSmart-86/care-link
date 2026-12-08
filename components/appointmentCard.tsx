@@ -36,30 +36,33 @@ import { formatNaira } from "@/lib/types";
 
 export interface Appointment {
   id: string;
-  startTime: string;
-  endTime: string;
+  startTime: string | Date;
+  endTime: string | Date;
   isPaid?: boolean;
   amountPaid?: number | null;
   paymentReference?: string | null;
   cancelledBy?: string | null;
   cancellationReason?: string | null;
   cancelledAt?: string | Date | null;
-  refundStatus?: "NONE" | "PENDING" | "PAID";
+  refundStatus?: string;
   refundUpdatedAt?: string | Date | null;
-  patient: {
-    name: string;
+  patient?: {
+    id?: string;
+    name: string | null;
     email: string;
-  };
-  doctor: {
+    phone?: string | null;
+    imageUrl?: string | null;
+  } | null;
+  doctor?: {
     name: string | null;
     id: string;
     email: string;
-    imageUrl: string | null;
+    imageUrl?: string | null;
     specialty: string | null;
-  };
-  patientDescription?: string;
-  notes?: string;
-  status: "SCHEDULED" | "COMPLETED" | "CANCELED" | "CANCELLED";
+  } | null;
+  patientDescription?: string | null;
+  notes?: string | null;
+  status: string;
 }
 
 interface Props {
@@ -80,17 +83,20 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
   const { loading: tokenLoading, fn: submitTokenRequest, data: tokenData } = useFetch(generateVideoSession);
   const { loading: completeLoading, fn: submitMarkCompleted, data: completeData } = useFetch(markAppointmentCompleted);
 
-  const formatTime = (dateString: string) => {
+  const toDate = (value: string | Date): Date =>
+    value instanceof Date ? value : new Date(value);
+
+  const formatTime = (dateValue: string | Date) => {
     try {
-      return format(new Date(dateString), "h:mm a");
+      return format(toDate(dateValue), "h:mm a");
     } catch {
       return "Invalid time";
     }
   };
 
-  const formatDateTime = (dateString: string) => {
+  const formatDateTime = (dateValue: string | Date) => {
     try {
-      return format(new Date(dateString), "MMM d, yyyy 'at' h:mm a");
+      return format(toDate(dateValue), "MMM d, yyyy 'at' h:mm a");
     } catch {
       return "Invalid date";
     }
@@ -116,14 +122,14 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
   const markCompleted = () => {
     if (userRole !== "DOCTOR" || appointment.status !== "SCHEDULED") return false;
     const now = new Date();
-    const appointmentEndTime = new Date(appointment.endTime);
+    const appointmentEndTime = toDate(appointment.endTime);
     return now >= appointmentEndTime;
   };
 
   const isAppointmentActive = () => {
     const now = new Date();
-    const appointmentTime = new Date(appointment.startTime);
-    const appointmentEndTime = new Date(appointment.endTime);
+    const appointmentTime = toDate(appointment.startTime);
+    const appointmentEndTime = toDate(appointment.endTime);
     return (
       (appointmentTime.getTime() - now.getTime() <= 30 * 60 * 1000 && now < appointmentTime) ||
       (now >= appointmentTime && now <= appointmentEndTime)
@@ -210,12 +216,12 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
                 </h3>
                 {userRole === "DOCTOR" && (
                   <p className="text-xs text-muted-foreground">
-                    {"email" in otherParty ? otherParty.email : ""}
+                    {otherParty && "email" in otherParty ? otherParty.email : ""}
                   </p>
                 )}
                 {userRole === "PATIENT" && (
                   <p className="text-xs text-emerald-400 font-medium">
-                    {"specialty" in otherParty ? otherParty.specialty : ""}
+                    {otherParty && "specialty" in otherParty ? otherParty.specialty : ""}
                   </p>
                 )}
 
@@ -300,7 +306,7 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
                 <span className="font-semibold text-red-300 flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
                   Cancelled by {appointment.cancelledBy || "System"}
-                  {appointment.cancelledAt && ` on ${format(new Date(appointment.cancelledAt), "MMM d, yyyy")}`}
+                  {appointment.cancelledAt && ` on ${format(toDate(appointment.cancelledAt), "MMM d, yyyy")}`}
                 </span>
                 {appointment.refundStatus && appointment.refundStatus !== "NONE" && (
                   <span
@@ -343,13 +349,14 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
                   {userRole === "DOCTOR" ? otherParty?.name : `Dr. ${otherParty?.name}`}
                 </p>
                 <p className="text-xs text-emerald-400">
-                  {userRole === "DOCTOR"
-                    ? "email" in otherParty
-                      ? otherParty.email
-                      : ""
-                    : "specialty" in otherParty
-                    ? otherParty.specialty
-                    : ""}
+                  {otherParty &&
+                    (userRole === "DOCTOR"
+                      ? "email" in otherParty
+                        ? otherParty.email
+                        : ""
+                      : "specialty" in otherParty
+                      ? otherParty.specialty
+                      : "")}
                 </p>
               </div>
             </div>
@@ -389,7 +396,7 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
                 {appointment.refundStatus && appointment.refundStatus !== "NONE" && (
                   <p className="text-amber-300 font-medium">
                     Refund Status: <strong>{appointment.refundStatus}</strong>
-                    {appointment.refundUpdatedAt && ` (Updated ${format(new Date(appointment.refundUpdatedAt), "MMM d, yyyy")})`}
+                    {appointment.refundUpdatedAt && ` (Updated ${format(toDate(appointment.refundUpdatedAt), "MMM d, yyyy")})`}
                   </p>
                 )}
               </div>

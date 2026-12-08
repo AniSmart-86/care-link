@@ -4,7 +4,7 @@ import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail";
 import { formatNaira } from "@/lib/types";
-import type { $Enums } from "@/lib/generated/prisma";
+import type { $Enums, Prisma } from "@/lib/generated/prisma";
 import { revalidatePath } from "next/cache";
 import { getString, getBoolean } from "@/lib/utils/form";
 
@@ -25,21 +25,21 @@ export async function getAdminPlatformStats() {
     pendingRefundsCount,
     allWithdrawals,
   ] = await Promise.all([
-    (db.user as any).count({ where: { role: "PATIENT" } }),
-    (db.user as any).count({ where: { role: "DOCTOR", verificationStatus: "VERIFIED" } }),
-    (db.user as any).count({ where: { role: "DOCTOR", verificationStatus: "PENDING" } }),
-    (db.appointment as any).count(),
-    (db.appointment as any).count({ where: { status: "COMPLETED" } }),
-    (db.appointment as any).count({ where: { status: "CANCELED", refundStatus: "PENDING" } }),
-    (db as any).withdrawalRequest
-      ? (db as any).withdrawalRequest.findMany({ select: { platformFee: true, status: true, requestedAmount: true, netAmount: true } })
-      : [],
+    db.user.count({ where: { role: "PATIENT" } }),
+    db.user.count({ where: { role: "DOCTOR", verificationStatus: "VERIFIED" } }),
+    db.user.count({ where: { role: "DOCTOR", verificationStatus: "PENDING" } }),
+    db.appointment.count(),
+    db.appointment.count({ where: { status: "COMPLETED" } }),
+    db.appointment.count({ where: { status: "CANCELED", refundStatus: "PENDING" } }),
+    db.withdrawalRequest.findMany({
+      select: { platformFee: true, status: true, requestedAmount: true, netAmount: true },
+    }),
   ]);
 
-  const platformRevenue = allWithdrawals.reduce((sum: number, w: any) => sum + (w.platformFee || 0), 0);
+  const platformRevenue = allWithdrawals.reduce((sum, w) => sum + (w.platformFee || 0), 0);
   const totalPayouts = allWithdrawals
-    .filter((w: any) => w.status === "PAID" || w.status === "APPROVED")
-    .reduce((sum: number, w: any) => sum + (w.netAmount || 0), 0);
+    .filter((w) => w.status === "PAID" || w.status === "APPROVED")
+    .reduce((sum, w) => sum + (w.netAmount || 0), 0);
 
   return {
     totalPatients,
@@ -57,7 +57,7 @@ export async function getAdminPlatformStats() {
 export async function getPendingDoctors() {
   if (!(await isAdmin())) throw new Error("Unauthorized");
 
-  const doctors = await (db.user as any).findMany({
+  const doctors = await db.user.findMany({
     where: { role: "DOCTOR", verificationStatus: "PENDING" },
     orderBy: { createdAt: "desc" },
   });
@@ -67,7 +67,7 @@ export async function getPendingDoctors() {
 export async function getVerifiedDoctors() {
   if (!(await isAdmin())) throw new Error("Unauthorized");
 
-  const doctors = await (db.user as any).findMany({
+  const doctors = await db.user.findMany({
     where: { role: "DOCTOR", verificationStatus: "VERIFIED" },
     include: {
       doctorAppointments: { select: { id: true, status: true, amountPaid: true } },
@@ -80,7 +80,7 @@ export async function getVerifiedDoctors() {
 export async function getAllPatientsAdmin() {
   if (!(await isAdmin())) throw new Error("Unauthorized");
 
-  const patients = await (db.user as any).findMany({
+  const patients = await db.user.findMany({
     where: { role: "PATIENT" },
     include: {
       patientAppointments: { select: { id: true, status: true, amountPaid: true, createdAt: true } },
@@ -93,7 +93,7 @@ export async function getAllPatientsAdmin() {
 export async function getAllAppointmentsAdmin() {
   if (!(await isAdmin())) throw new Error("Unauthorized");
 
-  const appointments = await (db.appointment as any).findMany({
+  const appointments = await db.appointment.findMany({
     include: {
       patient: { select: { id: true, name: true, email: true } },
       doctor: { select: { id: true, name: true, email: true, specialty: true, consultationFee: true } },
@@ -107,7 +107,7 @@ export async function getAllWithdrawalsAdmin() {
   if (!(await isAdmin())) throw new Error("Unauthorized");
 
   try {
-    const withdrawals = await (db as any).withdrawalRequest.findMany({
+    const withdrawals = await db.withdrawalRequest.findMany({
       include: {
         doctor: { select: { id: true, name: true, email: true, specialty: true } },
       },
@@ -129,23 +129,23 @@ export async function updateAppointmentRefundStatusAction(formData: FormData) {
     throw new Error("Invalid refund status");
   }
 
-  const appointment = await (db.appointment as any).findUnique({
+  const appointment = await db.appointment.findUnique({
     where: { id: appointmentId },
     include: { patient: true, doctor: true },
   });
 
   if (!appointment) throw new Error("Appointment not found");
 
-  await db.$transaction(async (tx: any) => {
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.appointment.update({
       where: { id: appointmentId },
       data: {
-        refundStatus: status,
+        refundStatus: status as $Enums.RefundStatus,
         refundUpdatedAt: new Date(),
       },
     });
 
-    if (status === "PAID" && tx.financialTransaction && appointment.amountPaid) {
+    if (status === "PAID" && appointment.amountPaid) {
       await tx.financialTransaction.create({
         data: {
           userId: appointment.patientId,
@@ -164,7 +164,7 @@ export async function updateAppointmentRefundStatusAction(formData: FormData) {
       subject: `Refund Processed — ${formatNaira(appointment.amountPaid || 0)}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 10px;">
-          <h2 style="color: #059669;">DocLink Healthcare</h2>
+          <h2 style="color: #059669;">NduLinka Healthcare</h2>
           <h3>Refund Completed</h3>
           <p>Hello <strong>${appointment.patient.name || "Patient"}</strong>,</p>
           <p>Your refund of <strong>${formatNaira(appointment.amountPaid || 0)}</strong> for your cancelled consultation with <strong>Dr. ${
@@ -188,22 +188,27 @@ export async function updateWithdrawalStatusAction(formData: FormData) {
   if (!(await isAdmin())) throw new Error("Unauthorized");
 
   const withdrawalId = getString(formData, "withdrawalId");
-  const status = getString(formData, "status");
+  const status = getString(formData, "status") as $Enums.WithdrawalStatus;
 
-  const withdrawal = await (db as any).withdrawalRequest.findUnique({
+  const allowedStatuses: $Enums.WithdrawalStatus[] = ["PENDING", "APPROVED", "REJECTED", "PAID"];
+  if (!allowedStatuses.includes(status)) {
+    throw new Error("Invalid withdrawal status");
+  }
+
+  const withdrawal = await db.withdrawalRequest.findUnique({
     where: { id: withdrawalId },
   });
 
   if (!withdrawal) throw new Error("Withdrawal request not found");
 
   if (status === "REJECTED" && withdrawal.status !== "REJECTED") {
-    await (db.user as any).update({
+    await db.user.update({
       where: { id: withdrawal.doctorId },
       data: { availableBalance: { increment: withdrawal.requestedAmount } },
     });
   }
 
-  await (db as any).withdrawalRequest.update({
+  await db.withdrawalRequest.update({
     where: { id: withdrawalId },
     data: { status },
   });
@@ -224,7 +229,7 @@ export async function updateDoctorsStatus(formData: FormData) {
     throw new Error("Invalid status");
   }
 
-  await (db.user as any).update({
+  await db.user.update({
     where: { id: doctorId },
     data: { verificationStatus: status as $Enums.VerificationStatus },
   });
@@ -241,7 +246,7 @@ export async function updateDoctorsActiveStatus(formData: FormData) {
 
   const nextStatus: $Enums.VerificationStatus = suspend ? "PENDING" : "VERIFIED";
 
-  await (db.user as any).update({
+  await db.user.update({
     where: { id: doctorId },
     data: { verificationStatus: nextStatus },
   });

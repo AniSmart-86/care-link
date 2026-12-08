@@ -73,7 +73,7 @@ export const VerifiedDoctors: React.FC<VerifiedDoctorsProps> = ({ doctors }) => 
               Verified Doctor Directory
             </CardTitle>
             <CardDescription className="text-muted-foreground text-xs sm:text-sm mt-0.5">
-              Active certified physicians accepting patient consultations on the DocLink network.
+              Active certified physicians accepting patient consultations on the NduLinka network.
             </CardDescription>
           </div>
 

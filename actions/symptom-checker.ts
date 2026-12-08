@@ -174,7 +174,7 @@ function heuristicSymptomMatcher(symptoms: string): SymptomAnalysisResult {
     recommendedActions: [
       "Maintain adequate rest and stay hydrated.",
       "Record temperature readings and note symptom changes over 24-48 hours.",
-      "Schedule a consultation with a General Practitioner on DocLink.",
+      "Schedule a consultation with a General Practitioner on NduLinka.",
     ],
     disclaimer: "This triage summary is informative. Always consult a licensed physician for professional medical diagnosis and prescription treatment.",
   };
@@ -194,7 +194,7 @@ export async function recommendSpecialtyAI(symptoms: string) {
     if (groq) {
       try {
         const prompt = `
-You are an expert AI clinical triage assistant at DocLink Telehealth.
+You are an expert AI clinical triage assistant at NduLinka Telehealth.
 A patient describes their symptoms: "${trimmed}"
 
 Analyze the symptoms and reply in strict JSON format with this exact structure:
@@ -239,7 +239,7 @@ Output only valid JSON. Do not include markdown code blocks or additional text.
       message: `Based on your symptoms, we recommend consulting a specialist in ${triageData.specialty}. ${triageData.summary}`,
       data: triageData,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("AI Error:", error);
     return {
       success: false,

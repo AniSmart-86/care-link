@@ -65,7 +65,7 @@ const Onboardingpage = () => {
     }
   }, [data, router]);
 
-  const doctorSubmit = async (values: any) => {
+  const doctorSubmit = async (values: z.infer<typeof doctorFormSchema>) => {
     if (loading) return;
     const formData = new FormData();
     formData.append("role", "DOCTOR");

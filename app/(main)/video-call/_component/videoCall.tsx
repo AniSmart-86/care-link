@@ -9,13 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/textarea";
 import {
   AlertCircle,
-  Calendar,
-  Check,
   CheckCircle2,
-  Clock,
   FileText,
   Grid,
-  Info,
   Layout,
   Loader2,
   Maximize,
@@ -34,10 +30,39 @@ import {
 import { toast } from "sonner";
 import { addAppointmentNotes } from "@/actions/patient";
 import { getAppointmentDetails } from "@/actions/appointments";
+import type { AppointmentRecord } from "@/lib/types";
+
+interface OpenTokPublisher {
+  publishVideo: (enabled: boolean) => void;
+  publishAudio: (enabled: boolean) => void;
+  destroy: () => void;
+}
+
+interface OpenTokSession {
+  on: (event: string, cb: (payload: { stream?: unknown }) => void) => void;
+  subscribe: (
+    stream: unknown,
+    targetElement: string,
+    properties: Record<string, unknown>,
+    cb: (error?: Error | null) => void
+  ) => void;
+  publish: (publisher: OpenTokPublisher, cb: (error?: Error | null) => void) => void;
+  connect: (token: string, cb: (error?: Error | null) => void) => void;
+  disconnect: () => void;
+}
+
+interface OpenTokGlobal {
+  initSession: (appId: string, sessionId: string) => OpenTokSession;
+  initPublisher: (
+    targetElement: string,
+    properties: Record<string, unknown>,
+    cb: (error?: Error | null) => void
+  ) => OpenTokPublisher;
+}
 
 declare global {
   interface Window {
-    OT: any;
+    OT?: OpenTokGlobal;
   }
 }
 
@@ -57,7 +82,6 @@ export const VideoCall: React.FC<VideoCallProps> = ({
 
   // Video session states
   const [isLoading, setIsLoading] = useState(true);
-  const [scriptLoaded, setScriptLoaded] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [remoteParticipantJoined, setRemoteParticipantJoined] = useState(false);
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
@@ -72,13 +96,13 @@ export const VideoCall: React.FC<VideoCallProps> = ({
 
   // Appointment & Call timer
   const [callDuration, setCallDuration] = useState(0);
-  const [appointmentInfo, setAppointmentInfo] = useState<any>(null);
+  const [appointmentInfo, setAppointmentInfo] = useState<AppointmentRecord | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string>("PATIENT");
   const [clinicalNotes, setClinicalNotes] = useState("");
   const [isSavingNotes, setIsSavingNotes] = useState(false);
 
-  const sessionRef = useRef<any | null>(null);
-  const publisherRef = useRef<any | null>(null);
+  const sessionRef = useRef<OpenTokSession | null>(null);
+  const publisherRef = useRef<OpenTokPublisher | null>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -120,7 +144,6 @@ export const VideoCall: React.FC<VideoCallProps> = ({
   };
 
   const handleScriptLoad = () => {
-    setScriptLoaded(true);
     if (!window.OT) {
       toast.error("Failed to load video communication engine");
       setIsLoading(false);
@@ -130,18 +153,19 @@ export const VideoCall: React.FC<VideoCallProps> = ({
   };
 
   const initializeSession = () => {
-    if (!sessionId || !token || !appId) {
+    if (!sessionId || !token || !appId || !window.OT) {
       toast.error("Missing video session credentials");
       setIsLoading(false);
       return;
     }
 
     try {
-      sessionRef.current = window.OT.initSession(appId, sessionId);
+      const session = window.OT.initSession(appId, sessionId);
+      sessionRef.current = session;
 
-      sessionRef.current.on("streamCreated", (event: { stream: any }) => {
+      session.on("streamCreated", (event) => {
         setRemoteParticipantJoined(true);
-        sessionRef.current.subscribe(
+        session.subscribe(
           event.stream,
           "subscriber",
           {
@@ -149,7 +173,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({
             width: "100%",
             height: "100%",
           },
-          (error: any) => {
+          (error) => {
             if (error) {
               console.error("Subscriber error", error);
               toast.error("Error connecting to remote video stream");
@@ -158,16 +182,17 @@ export const VideoCall: React.FC<VideoCallProps> = ({
         );
       });
 
-      sessionRef.current.on("streamDestroyed", () => {
+      session.on("streamDestroyed", () => {
         setRemoteParticipantJoined(false);
         toast.info("The other participant has left the room");
       });
 
-      sessionRef.current.on("sessionConnected", () => {
+      session.on("sessionConnected", () => {
         setIsConnected(true);
         setIsLoading(false);
 
-        publisherRef.current = window.OT.initPublisher(
+        if (!window.OT) return;
+        const publisher = window.OT.initPublisher(
           "publisher",
           {
             insertMode: "replace",
@@ -176,37 +201,39 @@ export const VideoCall: React.FC<VideoCallProps> = ({
             publishAudio: isAudioEnabled,
             publishVideo: isVideoEnabled,
           },
-          (error: any) => {
+          (error) => {
             if (error) {
               console.error("Publisher error:", error);
               toast.error("Unable to access camera or microphone");
-            } else {
-              if (sessionRef.current) {
-                sessionRef.current.publish(publisherRef.current, (pubErr: any) => {
-                  if (pubErr) {
-                    console.error("Publishing error:", pubErr);
-                  }
-                });
-              }
+            } else if (sessionRef.current && publisherRef.current) {
+              sessionRef.current.publish(publisherRef.current, (pubErr) => {
+                if (pubErr) {
+                  console.error("Publishing error:", pubErr);
+                }
+              });
             }
           }
         );
+        publisherRef.current = publisher;
       });
 
-      sessionRef.current.on("sessionDisconnected", () => {
+      session.on("sessionDisconnected", () => {
         setIsConnected(false);
       });
 
-      sessionRef.current.connect(token, (error: any) => {
+      session.connect(token, (error) => {
         if (error) {
           console.error("Connection error:", error);
           toast.error("Failed to connect to consultation session");
           setIsLoading(false);
         }
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Session init failed:", err);
-      toast.error("Failed to initialize video call: " + err.message);
+      toast.error(
+        "Failed to initialize video call: " +
+          (err instanceof Error ? err.message : "Unknown error")
+      );
       setIsLoading(false);
     }
   };
@@ -259,8 +286,8 @@ export const VideoCall: React.FC<VideoCallProps> = ({
       formData.append("notes", clinicalNotes);
       await addAppointmentNotes(formData);
       toast.success("Clinical notes saved successfully!");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to save notes");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to save notes");
     } finally {
       setIsSavingNotes(false);
     }
@@ -387,7 +414,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({
                     ? currentUserRole === "DOCTOR"
                       ? `Patient: ${appointmentInfo.patient?.name || "Patient"}`
                       : `Dr. ${appointmentInfo.doctor?.name || "Doctor"} (${appointmentInfo.doctor?.specialty || "Specialist"})`
-                    : "DocLink Telehealth Consultation"}
+                    : "NduLinka Telehealth Consultation"}
                 </span>
                 <Badge
                   variant="outline"

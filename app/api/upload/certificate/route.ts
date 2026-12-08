@@ -80,10 +80,11 @@ export async function POST(req: NextRequest) {
       publicId: data.public_id,
       format: data.format,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Cloudinary Upload Error]:", error);
+    const message = error instanceof Error ? error.message : "Error uploading certificate.";
     return NextResponse.json(
-      { success: false, message: error.message || "Error uploading certificate." },
+      { success: false, message },
       { status: 500 }
     );
   }

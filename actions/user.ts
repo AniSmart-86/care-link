@@ -13,7 +13,7 @@ export async function setUserRole(formData: FormData) {
   if (!["PATIENT", "DOCTOR"].includes(role)) throw new Error("Invalid role");
 
   if (role === "PATIENT") {
-    await (db.user as any).update({
+    await db.user.update({
       where: { id: user.id },
       data: { role: "PATIENT" },
     });
@@ -37,7 +37,7 @@ export async function setUserRole(formData: FormData) {
 
   const consultationFee = Number.parseFloat(consultationFeeStr) || 15000;
 
-  await (db.user as any).update({
+  await db.user.update({
     where: { id: user.id },
     data: {
       role: "DOCTOR",
@@ -66,7 +66,7 @@ export async function updateDoctorFee(formData: FormData) {
     throw new Error("Consultation fee must be at least ₦1,000");
   }
 
-  await (db.user as any).update({
+  await db.user.update({
     where: { id: user.id },
     data: { consultationFee: fee },
   });

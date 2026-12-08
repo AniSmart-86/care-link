@@ -15,9 +15,10 @@ function useFetch<TArgs extends unknown[], TResult>(
             const response = await cb(...args);
             setData(response);
             return response;
-        } catch (error: any) {
+        } catch (error: unknown) {
             setError(error);
-            toast.error(error?.message || "An error occurred");
+            const message = error instanceof Error ? error.message : "An error occurred";
+            toast.error(message);
             console.error("Error in useFetch:", error);
             return undefined;
         } finally {

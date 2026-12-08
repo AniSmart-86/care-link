@@ -85,7 +85,7 @@ export const faqs = [
       "If a doctor cancels a booked consultation, you will immediately see the cancellation reason along with a Refund Pending status in your dashboard while our administration team completes your refund.",
   },
   {
-    question: "Are the doctors on DocLink verified?",
+    question: "Are the doctors on NduLinka verified?",
     answer:
       "Every physician undergoes credential and license verification by our clinical review team before they can accept consultations on the platform.",
   },

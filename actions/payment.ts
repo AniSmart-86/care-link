@@ -1,6 +1,5 @@
 "use server";
 
-import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import {
   confirmAppointmentPayment,
@@ -49,7 +48,7 @@ export async function verifyPaystackPaymentAction(
       revalidatePath("/doctor");
       revalidatePath("/admin");
       return result;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Paystack verification error:", err);
       return { success: false, message: "Unable to verify transaction with Paystack." };
     }

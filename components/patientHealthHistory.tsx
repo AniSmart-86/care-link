@@ -20,7 +20,7 @@ import { format } from "date-fns";
 import { LabAnalysisResult, deleteLabReportAction } from "@/actions/lab-analyzer";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { formatNaira } from "@/lib/types";
+import { formatNaira, type AppointmentRecord } from "@/lib/types";
 
 interface PatientHealthHistoryProps {
   patient: {
@@ -28,7 +28,7 @@ interface PatientHealthHistoryProps {
     email: string;
     phone?: string | null;
   };
-  appointments: any[];
+  appointments: AppointmentRecord[];
   labReports: LabAnalysisResult[];
 }
 

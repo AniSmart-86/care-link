@@ -33,6 +33,11 @@ import { updateDoctorFee } from "@/actions/user";
 import { requestWithdrawalAction } from "@/actions/withdrawal";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import type {
+  AppointmentRecord,
+  TransactionRecord,
+  WithdrawalRecord,
+} from "@/lib/types";
 
 interface DoctorDashboardViewProps {
   doctor: {
@@ -48,10 +53,10 @@ interface DoctorDashboardViewProps {
     totalEarnings: number;
     availableBalance: number;
     verificationStatus: string | null;
-    transactions: any[];
-    withdrawals: any[];
+    transactions: TransactionRecord[];
+    withdrawals: WithdrawalRecord[];
   };
-  appointments: any[];
+  appointments: AppointmentRecord[];
   slots: {
     id: string;
     startTime: string;

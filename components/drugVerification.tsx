@@ -59,8 +59,8 @@ export const DrugVerification: React.FC = () => {
           toast.error("Warning: Medication not found or failed authenticity check!");
         }
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to verify medication");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to verify medication");
     }
   };
 

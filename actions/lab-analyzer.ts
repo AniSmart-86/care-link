@@ -27,7 +27,7 @@ export interface LabAnalysisResult {
   createdAt?: string;
 }
 
-const SYSTEM_LAB_PROMPT = `You are a compassionate, patient-friendly clinical laboratory interpreter for DocLink Telehealth.
+const SYSTEM_LAB_PROMPT = `You are a compassionate, patient-friendly clinical laboratory interpreter for NduLinka Telehealth.
 A patient has snapped a photo of or entered text from their laboratory test report.
 Your job is to:
 1. Extract the lab test title, category, and individual test markers (name, measured value, normal reference range, status).
@@ -227,10 +227,10 @@ function buildHeuristicLabAnalysis(rawText: string, reportTitle: string): LabAna
       "Stay well hydrated with 6–8 glasses of clean water daily to support kidney filtration and circulation.",
       "Prioritize whole foods rich in leafy greens, lean proteins, fiber, and low added sugars.",
       "Aim for 7–8 hours of quality sleep and light-to-moderate walking (30 minutes most days).",
-      "Keep a copy of this report in your DocLink Health History so your doctor can compare trends over time.",
+      "Keep a copy of this report in your NduLinka Health History so your doctor can compare trends over time.",
     ],
     disclaimer:
-      "This AI summary translates laboratory terms into plain English for educational clarity. Always confirm final medical decisions with a verified DocLink physician.",
+      "This AI summary translates laboratory terms into plain English for educational clarity. Always confirm final medical decisions with a verified NduLinka physician.",
   };
 }
 
@@ -260,7 +260,9 @@ export async function analyzeLabTestAction(formData: FormData) {
     // 1. Option A: MedGemma / Custom OpenAI-Compatible Health AI endpoint (if configured)
     if (!analysis && process.env.MEDGEMMA_API_URL) {
       try {
-        const contentParts: any[] = [{ type: "text", text: `${SYSTEM_LAB_PROMPT}\n\n${userMessageText}` }];
+        const contentParts: Array<
+          { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
+        > = [{ type: "text", text: `${SYSTEM_LAB_PROMPT}\n\n${userMessageText}` }];
         if (imageBase64) {
           contentParts.push({ type: "image_url", image_url: { url: imageBase64 } });
         }
@@ -293,7 +295,9 @@ export async function analyzeLabTestAction(formData: FormData) {
     // 2. Option B: Google Gemini Vision API (if GEMINI_API_KEY is configured)
     if (!analysis && process.env.GEMINI_API_KEY) {
       try {
-        const parts: any[] = [{ text: `${SYSTEM_LAB_PROMPT}\n\n${userMessageText}` }];
+        const parts: Array<
+          { text: string } | { inlineData: { mimeType: string; data: string } }
+        > = [{ text: `${SYSTEM_LAB_PROMPT}\n\n${userMessageText}` }];
         if (imageBase64 && imageBase64.includes(",")) {
           const [meta, base64Data] = imageBase64.split(",");
           const mimeMatch = meta.match(/data:(.*?);/);
@@ -331,7 +335,9 @@ export async function analyzeLabTestAction(formData: FormData) {
     if (!analysis && process.env.OPENAI_API_KEY) {
       try {
         const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-        const content: any[] = [{ type: "text", text: userMessageText }];
+        const content: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [
+          { type: "text", text: userMessageText },
+        ];
         if (imageBase64) {
           content.push({ type: "image_url", image_url: { url: imageBase64 } });
         }
@@ -385,22 +391,20 @@ export async function analyzeLabTestAction(formData: FormData) {
     // Persist Lab Report in Database for Patient Health History
     let savedId: string | undefined;
     try {
-      if ((db as any).labReport) {
-        const saved = await (db as any).labReport.create({
-          data: {
-            patientId: user.id,
-            title: analysis.title,
-            testType: analysis.testType,
-            summary: analysis.simpleSummary,
-            markersJson: JSON.stringify(analysis.markers || []),
-            healthTipsJson: JSON.stringify(analysis.healthTips || []),
-            urgency: analysis.urgency || "NORMAL",
-            rawInputText: rawText || null,
-            imagePreview: imageBase64 ? imageBase64.slice(0, 500000) : null,
-          },
-        });
-        savedId = saved.id;
-      }
+      const saved = await db.labReport.create({
+        data: {
+          patientId: user.id,
+          title: analysis.title,
+          testType: analysis.testType,
+          summary: analysis.simpleSummary,
+          markersJson: JSON.stringify(analysis.markers || []),
+          healthTipsJson: JSON.stringify(analysis.healthTips || []),
+          urgency: analysis.urgency || "NORMAL",
+          rawInputText: rawText || null,
+          imagePreview: imageBase64 ? imageBase64.slice(0, 500000) : null,
+        },
+      });
+      savedId = saved.id;
     } catch (dbErr) {
       console.warn("LabReport persistence skipped (run prisma db push to enable):", dbErr);
     }
@@ -415,11 +419,11 @@ export async function analyzeLabTestAction(formData: FormData) {
         createdAt: new Date().toISOString(),
       },
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Lab Test Analyzer Error:", error);
     return {
       success: false,
-      message: error.message || "Could not analyze the lab report right now.",
+      message: error instanceof Error ? error.message : "Could not analyze the lab report right now.",
     };
   }
 }
@@ -429,22 +433,21 @@ export async function getPatientLabReports() {
   if (!user) return { reports: [] };
 
   try {
-    if (!(db as any).labReport) return { reports: [] };
-    const rows = await (db as any).labReport.findMany({
+    const rows = await db.labReport.findMany({
       where: { patientId: user.id },
       orderBy: { createdAt: "desc" },
     });
 
-    const reports: LabAnalysisResult[] = rows.map((r: any) => ({
+    const reports: LabAnalysisResult[] = rows.map((r) => ({
       id: r.id,
       title: r.title,
       testType: r.testType || "Clinical Lab Report",
-      urgency: r.urgency || "NORMAL",
+      urgency: (r.urgency as LabAnalysisResult["urgency"]) || "NORMAL",
       simpleSummary: r.summary,
       recommendedSpecialty: "General Practice",
       markers: safeJsonParse(r.markersJson, []),
       healthTips: safeJsonParse(r.healthTipsJson, []),
-      disclaimer: "Saved in your DocLink Health History for medical reference.",
+      disclaimer: "Saved in your NduLinka Health History for medical reference.",
       createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
     }));
 
@@ -458,11 +461,9 @@ export async function deleteLabReportAction(reportId: string) {
   const user = await getCurrentUser();
   if (!user) throw new Error("Unauthorized");
 
-  if ((db as any).labReport) {
-    await (db as any).labReport.deleteMany({
-      where: { id: reportId, patientId: user.id },
-    });
-  }
+  await db.labReport.deleteMany({
+    where: { id: reportId, patientId: user.id },
+  });
   revalidatePath("/patient");
   return { success: true };
 }
