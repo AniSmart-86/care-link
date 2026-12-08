@@ -59,7 +59,7 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
   const [showBooking, setShowBooking] = useState(true);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
 
-  const fee = doctor.consultationFee ?? 15000;
+  const fee = doctor.consultationFee ?? 1000;
 
   const handleSlotSelect = (slot: Slot) => {
     setSelectedSlot(slot);

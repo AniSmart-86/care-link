@@ -42,7 +42,7 @@ const Onboardingpage = () => {
     defaultValues: {
       specialty: "",
       experience: 2,
-      consultationFee: 15000,
+      consultationFee: 1000,
       credentialUrl: "",
       description: "",
     },

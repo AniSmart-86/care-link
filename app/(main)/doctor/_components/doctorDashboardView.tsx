@@ -112,8 +112,8 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
         toast.success(`Consultation fee updated to ${formatNaira(res.consultationFee)}`);
         router.refresh();
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to update fee");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update fee");
     } finally {
       setSavingFee(false);
     }
@@ -153,8 +153,8 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
       } else {
         toast.error(res.message || "Withdrawal failed");
       }
-    } catch (err: any) {
-      toast.error(err.message || "Error requesting withdrawal");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Error requesting withdrawal");
     } finally {
       setWithdrawing(false);
     }

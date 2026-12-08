@@ -34,8 +34,8 @@ export default function ForgotPasswordPage() {
       } else {
         toast.error(res.message || "Could not process request");
       }
-    } catch (err: any) {
-      toast.error(err.message || "Error requesting password reset");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Error requesting password reset");
     } finally {
       setLoading(false);
     }

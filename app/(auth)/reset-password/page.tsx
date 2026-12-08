@@ -57,8 +57,8 @@ export default function ResetPasswordPage() {
       } else {
         toast.error(res.message || "Failed to reset password");
       }
-    } catch (err: any) {
-      toast.error(err.message || "Error resetting password");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Error resetting password");
     } finally {
       setLoading(false);
     }

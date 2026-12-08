@@ -58,8 +58,8 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
       } else {
         toast.error("Unable to initialize payment checkout.");
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to initiate booking");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to initiate booking");
     } finally {
       setLoading(false);
     }

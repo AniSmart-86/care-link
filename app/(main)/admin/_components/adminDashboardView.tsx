@@ -80,8 +80,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         toast.success(`Withdrawal marked as ${status}`);
         router.refresh();
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to update withdrawal");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update withdrawal");
     } finally {
       setProcessingId(null);
     }
@@ -101,8 +101,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         toast.success(`Refund status updated to ${refundStatus}!`);
         router.refresh();
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to update refund status");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update refund status");
     } finally {
       setProcessingId(null);
     }
@@ -122,8 +122,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         toast.success(`Suspended Dr. ${name}`);
         router.refresh();
       }
-    } catch (err: any) {
-      toast.error(err.message || "Failed to suspend doctor");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to suspend doctor");
     } finally {
       setProcessingId(null);
     }

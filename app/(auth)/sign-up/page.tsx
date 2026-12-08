@@ -89,8 +89,8 @@ export default function SignUpPage() {
       } else {
         toast.error(res.message || "Registration failed");
       }
-    } catch (err: any) {
-      toast.error(err.message || "An error occurred during sign up");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "An error occurred during sign up");
     } finally {
       setLoading(false);
     }
