@@ -5,27 +5,34 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import AppointmentCard, { Appointment } from "@/components/appointmentCard";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import AppointmentCard from "@/components/appointmentCard";
 import AvailabilitySetting from "./availabilitySetting";
 import {
-  AlertCircle,
-  Award,
+  ArrowDownToLine,
+  Banknote,
+  Building2,
   Calendar,
   CheckCircle2,
   Clock,
-  Coins,
   ExternalLink,
-  FileText,
-  History,
+  LayoutGrid,
+  Loader2,
   ShieldCheck,
-  Sparkles,
   Stethoscope,
-  TrendingUp,
+  Table as TableIcon,
   User,
   Video,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
+import { calculateWithdrawalBreakdown, formatNaira } from "@/lib/types";
+import { updateDoctorFee } from "@/actions/user";
+import { requestWithdrawalAction } from "@/actions/withdrawal";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 
 interface DoctorDashboardViewProps {
   doctor: {
@@ -37,15 +44,12 @@ interface DoctorDashboardViewProps {
     experience: number | null;
     description: string | null;
     credentialUrl: string | null;
-    creadits: number;
+    consultationFee: number;
+    totalEarnings: number;
+    availableBalance: number;
     verificationStatus: string | null;
-    transactions: {
-      id: string;
-      amount: number;
-      type: string;
-      description: string | null;
-      createdAt: Date | string;
-    }[];
+    transactions: any[];
+    withdrawals: any[];
   };
   appointments: any[];
   slots: {
@@ -60,7 +64,20 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
   appointments,
   slots,
 }) => {
+  const router = useRouter();
   const [filter, setFilter] = useState<"ALL" | "UPCOMING" | "COMPLETED" | "CANCELED">("UPCOMING");
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+
+  const [feeInput, setFeeInput] = useState(doctor.consultationFee.toString());
+  const [savingFee, setSavingFee] = useState(false);
+
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [accountName, setAccountName] = useState("");
+  const [withdrawing, setWithdrawing] = useState(false);
+
+  const breakdown = calculateWithdrawalBreakdown(Number(withdrawAmount) || 0);
 
   const upcomingAppointments = appointments.filter(
     (a) => a.status === "SCHEDULED" && new Date(a.endTime) >= new Date()
@@ -68,9 +85,7 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
   const completedAppointments = appointments.filter(
     (a) => a.status === "COMPLETED" || (a.status === "SCHEDULED" && new Date(a.endTime) < new Date())
   );
-  const cancelledAppointments = appointments.filter((a) => a.status === "CANCELED");
 
-  // Determine active now appointment
   const activeNow = upcomingAppointments.find((a) => {
     const now = new Date().getTime();
     const start = new Date(a.startTime).getTime();
@@ -85,13 +100,73 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
     return true;
   });
 
+  const handleSaveFee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingFee) return;
+    setSavingFee(true);
+    try {
+      const formData = new FormData();
+      formData.append("consultationFee", feeInput);
+      const res = await updateDoctorFee(formData);
+      if (res.success) {
+        toast.success(`Consultation fee updated to ${formatNaira(res.consultationFee)}`);
+        router.refresh();
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update fee");
+    } finally {
+      setSavingFee(false);
+    }
+  };
+
+  const handleRequestWithdrawal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (withdrawing) return;
+
+    const reqAmt = Number(withdrawAmount);
+    if (!reqAmt || reqAmt < 1000) {
+      toast.error("Minimum withdrawal amount is ₦1,000");
+      return;
+    }
+
+    if (reqAmt > doctor.availableBalance) {
+      toast.error("Requested amount exceeds your available balance");
+      return;
+    }
+
+    setWithdrawing(true);
+    try {
+      const formData = new FormData();
+      formData.append("amount", withdrawAmount);
+      formData.append("bankName", bankName.trim());
+      formData.append("accountNumber", accountNumber.trim());
+      formData.append("accountName", accountName.trim());
+
+      const res = await requestWithdrawalAction(formData);
+      if (res.success) {
+        toast.success(res.message);
+        setWithdrawAmount("");
+        setBankName("");
+        setAccountNumber("");
+        setAccountName("");
+        router.refresh();
+      } else {
+        toast.error(res.message || "Withdrawal failed");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Error requesting withdrawal");
+    } finally {
+      setWithdrawing(false);
+    }
+  };
+
   return (
-    <div className="container mx-auto px-4 max-w-7xl pt-24 pb-16 space-y-8">
+    <div className="container mx-auto px-3 sm:px-4 max-w-7xl pt-20 sm:pt-24 pb-16 space-y-6">
       {/* Doctor Profile Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950/70 via-muted/50 to-emerald-950/70 border border-emerald-800/40 p-6 md:p-8 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-2xl shadow-inner">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950/70 via-muted/50 to-emerald-950/70 border border-emerald-800/40 p-5 sm:p-8 shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0">
               {doctor.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -100,407 +175,532 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
                   className="w-full h-full object-cover rounded-2xl"
                 />
               ) : (
-                <Stethoscope className="h-8 w-8" />
+                <Stethoscope className="h-7 w-7" />
               )}
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-                  Dr. {doctor.name || "Medical Practitioner"}
+                <h1 className="text-xl sm:text-3xl font-extrabold text-white truncate">
+                  Dr. {doctor.name || "Practitioner"}
                 </h1>
-                <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-xs flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5" /> Verified Specialist
+                <Badge className="bg-emerald-600 text-white text-[10px] flex items-center gap-1">
+                  <ShieldCheck className="h-3 w-3" /> Verified
                 </Badge>
               </div>
-              <p className="text-sm text-emerald-400 mt-1 font-medium">
-                {doctor.specialty || "General Medicine"} • {doctor.experience || 0} Years Experience
+              <p className="text-xs sm:text-sm text-emerald-400 mt-1 font-medium">
+                {doctor.specialty || "General Medicine"} • {doctor.experience || 0} Yrs Exp.
               </p>
-              <p className="text-xs text-muted-foreground mt-0.5">{doctor.email}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="px-4 py-2 rounded-xl bg-background/80 border border-emerald-800/40 shadow-sm flex items-center gap-3">
-              <Coins className="h-5 w-5 text-emerald-400" />
-              <div>
-                <p className="text-[10px] text-muted-foreground uppercase font-semibold">Consultation Credits</p>
-                <p className="text-xl font-bold text-emerald-400">{doctor.creadits} <span className="text-xs font-normal text-muted-foreground">Credits</span></p>
-              </div>
+            <div className="px-4 py-2 rounded-xl bg-background/80 border border-emerald-800/40 shadow-sm">
+              <p className="text-[10px] text-muted-foreground uppercase font-semibold">Consultation Fee</p>
+              <p className="text-lg sm:text-xl font-bold text-emerald-400">
+                {formatNaira(doctor.consultationFee)}
+              </p>
             </div>
 
-            <Button asChild variant="outline" size="sm" className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40">
-              <Link href={`/doctors/${doctor.specialty || ""}`}>
-                <ExternalLink className="h-4 w-4 mr-1.5" /> View Public Profile
-              </Link>
-            </Button>
+            <div className="px-4 py-2 rounded-xl bg-background/80 border border-emerald-800/40 shadow-sm">
+              <p className="text-[10px] text-muted-foreground uppercase font-semibold">Available Payout</p>
+              <p className="text-lg sm:text-xl font-bold text-white">
+                {formatNaira(doctor.availableBalance)}
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Active Consultation Alert Banner */}
+      {/* Active Consultation Alert */}
       {activeNow && (
-        <Card className="border-2 border-emerald-500 bg-gradient-to-r from-emerald-950/90 to-background shadow-2xl animate-pulse">
-          <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="p-3 rounded-full bg-emerald-500 text-black">
-                <Video className="h-6 w-6" />
+        <Card className="border-2 border-emerald-500 bg-gradient-to-r from-emerald-950/90 to-background shadow-2xl">
+          <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-full bg-emerald-500 text-black flex-shrink-0">
+                <Video className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  Patient Consultation in Progress / Ready
-                  <Badge className="bg-emerald-600 text-white text-xs">Live</Badge>
-                </h3>
-                <p className="text-sm text-gray-300">
-                  Patient: <strong>{activeNow.patient?.name || "Patient"}</strong> • Time: {format(new Date(activeNow.startTime), "h:mm a")} - {format(new Date(activeNow.endTime), "h:mm a")}
+                <h3 className="text-base sm:text-lg font-bold text-white">Patient Consultation Live</h3>
+                <p className="text-xs sm:text-sm text-gray-300">
+                  Patient: <strong>{activeNow.patient?.name}</strong> •{" "}
+                  {format(new Date(activeNow.startTime), "h:mm a")}
                 </p>
-                {activeNow.patientDescription && (
-                  <p className="text-xs text-muted-foreground mt-0.5 italic">
-                    Reason: &quot;{activeNow.patientDescription}&quot;
-                  </p>
-                )}
               </div>
             </div>
 
-            <Button
-              asChild
-              size="lg"
-              className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-black font-bold shadow-lg"
-            >
-              <Link href={`/video-call?sessionId=${activeNow.videoSessionId}&token=${activeNow.videoSessionToken}&appointmentId=${activeNow.id}`}>
-                <Video className="h-5 w-5 mr-2" />
-                Join Patient Video Room
+            <Button asChild size="sm" className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-black font-bold h-10 px-5">
+              <Link
+                href={`/video-call?sessionId=${activeNow.videoSessionId}&token=${activeNow.videoSessionToken}&appointmentId=${activeNow.id}`}
+              >
+                <Video className="h-4 w-4 mr-2" />
+                Join Video Room
               </Link>
             </Button>
           </CardContent>
         </Card>
       )}
 
-      {/* Key Metrics Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Key Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card className="border-emerald-900/30 bg-muted/20">
-          <CardContent className="p-5 flex items-center justify-between">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground uppercase font-semibold">Upcoming Sessions</p>
-              <p className="text-2xl font-bold text-white mt-1">{upcomingAppointments.length}</p>
-              <p className="text-[11px] text-emerald-400 mt-0.5">Next consultations scheduled</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Upcoming</p>
+              <p className="text-xl sm:text-2xl font-bold text-white mt-1">{upcomingAppointments.length}</p>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-              <Calendar className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+              <Calendar className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-emerald-900/30 bg-muted/20">
-          <CardContent className="p-5 flex items-center justify-between">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground uppercase font-semibold">Completed Visits</p>
-              <p className="text-2xl font-bold text-white mt-1">{completedAppointments.length}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Total patients attended</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Completed</p>
+              <p className="text-xl sm:text-2xl font-bold text-white mt-1">{completedAppointments.length}</p>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-              <CheckCircle2 className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+              <CheckCircle2 className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-emerald-900/30 bg-muted/20">
-          <CardContent className="p-5 flex items-center justify-between">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground uppercase font-semibold">Credits Earned</p>
-              <p className="text-2xl font-bold text-emerald-400 mt-1">{doctor.creadits}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">+2 credits per consultation</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Total Earned</p>
+              <p className="text-lg sm:text-2xl font-bold text-emerald-400 mt-1">
+                {formatNaira(doctor.totalEarnings)}
+              </p>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-              <Coins className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+              <Banknote className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-emerald-900/30 bg-muted/20">
-          <CardContent className="p-5 flex items-center justify-between">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground uppercase font-semibold">Active Daily Slots</p>
-              <p className="text-2xl font-bold text-white mt-1">{slots.length}</p>
-              <p className="text-[11px] text-emerald-400 mt-0.5">Accepting bookings</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Withdrawable</p>
+              <p className="text-lg sm:text-2xl font-bold text-white mt-1">
+                {formatNaira(doctor.availableBalance)}
+              </p>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-              <Clock className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+              <Wallet className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Doctor Dashboard Tabs */}
+      {/* Mobile Scrollable Tabs */}
       <Tabs defaultValue="appointments" className="space-y-6">
-        <TabsList className="bg-muted/30 border border-emerald-900/30 p-1.5 rounded-xl h-auto flex flex-wrap gap-1">
-          <TabsTrigger
-            value="appointments"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Calendar className="h-4 w-4" />
-            <span>Consultations</span>
-            {upcomingAppointments.length > 0 && (
-              <Badge className="ml-1 bg-emerald-500 text-black text-[10px] px-1.5 py-0 h-4">
-                {upcomingAppointments.length}
-              </Badge>
-            )}
-          </TabsTrigger>
+        <div className="overflow-x-auto pb-1 -mx-3 px-3 sm:mx-0 sm:px-0">
+          <TabsList className="bg-muted/30 border border-emerald-900/30 p-1.5 rounded-xl h-auto inline-flex min-w-full sm:w-auto gap-1">
+            <TabsTrigger
+              value="appointments"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Calendar className="h-4 w-4" />
+              <span>Consultations</span>
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="availability"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Clock className="h-4 w-4" />
-            <span>Availability Schedule</span>
-          </TabsTrigger>
+            <TabsTrigger
+              value="availability"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Clock className="h-4 w-4" />
+              <span>Availability</span>
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="profile"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <User className="h-4 w-4" />
-            <span>Profile & Credentials</span>
-          </TabsTrigger>
+            <TabsTrigger
+              value="earnings"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Wallet className="h-4 w-4" />
+              <span>Earnings & Withdrawals</span>
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="earnings"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Coins className="h-4 w-4" />
-            <span>Earnings & Ledger</span>
-          </TabsTrigger>
-        </TabsList>
+            <TabsTrigger
+              value="profile"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <User className="h-4 w-4" />
+              <span>Fee & Profile</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-        {/* 1. CONSULTATIONS TAB */}
-        <TabsContent value="appointments" className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-emerald-400" />
-                Patient Consultations
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Join video rooms, add clinical notes, and manage patient sessions.
-              </p>
+        {/* 1. CONSULTATIONS TAB (Table & Cards) */}
+        <TabsContent value="appointments" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5 bg-muted/20 p-1 rounded-lg border border-emerald-900/30">
+              {(["UPCOMING", "COMPLETED", "CANCELED", "ALL"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={`px-2.5 py-1 text-xs rounded-md font-medium transition-colors ${
+                    filter === f ? "bg-emerald-600 text-white" : "text-muted-foreground hover:text-white"
+                  }`}
+                >
+                  {f.charAt(0) + f.slice(1).toLowerCase()}
+                </button>
+              ))}
             </div>
 
-            {/* Filter buttons */}
-            <div className="flex flex-wrap items-center gap-1.5 bg-muted/20 p-1 rounded-lg border border-emerald-900/30">
+            <div className="flex bg-muted/30 p-1 rounded-lg border border-emerald-900/30 self-start sm:self-center">
               <button
                 type="button"
-                onClick={() => setFilter("UPCOMING")}
-                className={`px-3 py-1 text-xs rounded-md font-medium transition-colors ${
-                  filter === "UPCOMING"
-                    ? "bg-emerald-600 text-white"
-                    : "text-muted-foreground hover:text-white"
+                onClick={() => setViewMode("table")}
+                className={`px-2.5 py-1 text-xs rounded-md flex items-center gap-1 font-medium ${
+                  viewMode === "table" ? "bg-emerald-600 text-white" : "text-muted-foreground"
                 }`}
               >
-                Upcoming ({upcomingAppointments.length})
+                <TableIcon className="h-3.5 w-3.5" /> Table
               </button>
               <button
                 type="button"
-                onClick={() => setFilter("COMPLETED")}
-                className={`px-3 py-1 text-xs rounded-md font-medium transition-colors ${
-                  filter === "COMPLETED"
-                    ? "bg-emerald-600 text-white"
-                    : "text-muted-foreground hover:text-white"
+                onClick={() => setViewMode("cards")}
+                className={`px-2.5 py-1 text-xs rounded-md flex items-center gap-1 font-medium ${
+                  viewMode === "cards" ? "bg-emerald-600 text-white" : "text-muted-foreground"
                 }`}
               >
-                Completed ({completedAppointments.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilter("CANCELED")}
-                className={`px-3 py-1 text-xs rounded-md font-medium transition-colors ${
-                  filter === "CANCELED"
-                    ? "bg-emerald-600 text-white"
-                    : "text-muted-foreground hover:text-white"
-                }`}
-              >
-                Cancelled ({cancelledAppointments.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilter("ALL")}
-                className={`px-3 py-1 text-xs rounded-md font-medium transition-colors ${
-                  filter === "ALL"
-                    ? "bg-emerald-600 text-white"
-                    : "text-muted-foreground hover:text-white"
-                }`}
-              >
-                All ({appointments.length})
+                <LayoutGrid className="h-3.5 w-3.5" /> Cards
               </button>
             </div>
           </div>
 
-          {filteredAppointments.length > 0 ? (
+          {filteredAppointments.length === 0 ? (
+            <Card className="border-emerald-900/20 bg-muted/10 p-10 text-center text-sm text-muted-foreground">
+              No {filter.toLowerCase()} consultations found.
+            </Card>
+          ) : viewMode === "table" ? (
+            <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-emerald-900/40 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                      <th className="py-3 px-4 font-semibold">Patient</th>
+                      <th className="py-3 px-4 font-semibold">Date & Time</th>
+                      <th className="py-3 px-4 font-semibold">Fee</th>
+                      <th className="py-3 px-4 font-semibold">Status & Refund</th>
+                      <th className="py-3 px-4 font-semibold">Cancellation Reason</th>
+                      <th className="py-3 px-4 font-semibold text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-900/20">
+                    {filteredAppointments.map((apt) => (
+                      <tr key={apt.id} className="hover:bg-muted/20 transition-colors">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <p className="font-semibold text-white">{apt.patient?.name || "Patient"}</p>
+                          <p className="text-[11px] text-muted-foreground">{apt.patient?.email}</p>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-300">
+                          <p>{format(new Date(apt.startTime), "MMM d, yyyy")}</p>
+                          <p className="text-muted-foreground">
+                            {format(new Date(apt.startTime), "h:mm a")} - {format(new Date(apt.endTime), "h:mm a")}
+                          </p>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap font-bold text-emerald-400">
+                          {formatNaira(apt.amountPaid || doctor.consultationFee)}
+                          <span className="block text-[10px] font-normal text-muted-foreground">
+                            {apt.isPaid ? "Paid" : "Pending"}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
+                          <Badge variant="outline" className="text-[10px] block w-fit">
+                            {apt.status}
+                          </Badge>
+                          {apt.status === "CANCELED" && apt.refundStatus === "PENDING" && (
+                            <Badge className="bg-amber-600 text-white text-[10px] block w-fit">
+                              Refund Pending
+                            </Badge>
+                          )}
+                          {apt.status === "CANCELED" && apt.refundStatus === "PAID" && (
+                            <Badge className="bg-emerald-600 text-white text-[10px] block w-fit">
+                              Refund Paid
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs max-w-xs text-gray-300">
+                          {apt.status === "CANCELED" ? apt.cancellationReason || "Cancelled" : "—"}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setViewMode("cards")}
+                            className="h-7 text-xs border-emerald-700/40 text-emerald-400"
+                          >
+                            Manage / Video
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : (
             <div className="space-y-4">
-              {filteredAppointments.map((appointment) => (
-                <AppointmentCard
-                  key={appointment.id}
-                  appointment={appointment}
-                  userRole="DOCTOR"
-                />
+              {filteredAppointments.map((apt) => (
+                <AppointmentCard key={apt.id} appointment={apt} userRole="DOCTOR" />
               ))}
             </div>
-          ) : (
-            <Card className="border-emerald-900/20 bg-muted/10 p-10 text-center">
-              <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
-              <h3 className="text-base font-semibold text-white mb-1">
-                No {filter.toLowerCase()} consultations found
-              </h3>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                {filter === "UPCOMING"
-                  ? "Ensure your availability schedule is up to date so patients can book appointments with you."
-                  : "No consultations match this filter."}
-              </p>
-            </Card>
           )}
         </TabsContent>
 
         {/* 2. AVAILABILITY TAB */}
-        <TabsContent value="availability" className="space-y-4">
+        <TabsContent value="availability">
           <AvailabilitySetting slots={slots} />
         </TabsContent>
 
-        {/* 3. PROFILE & CREDENTIALS TAB */}
-        <TabsContent value="profile" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="md:col-span-2 border-emerald-900/30 bg-muted/20">
+        {/* 3. EARNINGS & WITHDRAWALS TAB (5% Platform Deduction) */}
+        <TabsContent value="earnings" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-1 border-emerald-900/40 bg-muted/20">
               <CardHeader>
                 <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
-                  <Stethoscope className="h-5 w-5 text-emerald-400" />
-                  Clinical Profile Information
+                  <ArrowDownToLine className="h-5 w-5 text-emerald-400" />
+                  Request Withdrawal
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
-                  Your credentials as presented to prospective patients across the DocLink network.
+                  Available Balance:{" "}
+                  <strong className="text-emerald-400">{formatNaira(doctor.availableBalance)}</strong>
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-3.5 rounded-xl bg-background/60 border border-muted/40">
-                    <p className="text-xs text-muted-foreground mb-1">Primary Medical Specialty</p>
-                    <p className="text-base font-semibold text-white">{doctor.specialty || "General Medicine"}</p>
+              <CardContent>
+                <form onSubmit={handleRequestWithdrawal} className="space-y-3.5">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-gray-300">Withdrawal Amount (₦)</Label>
+                    <Input
+                      type="number"
+                      min="1000"
+                      max={doctor.availableBalance}
+                      required
+                      placeholder="e.g. 50000"
+                      value={withdrawAmount}
+                      onChange={(e) => setWithdrawAmount(e.target.value)}
+                      className="bg-background/80 border-emerald-900/40 text-sm"
+                    />
                   </div>
-                  <div className="p-3.5 rounded-xl bg-background/60 border border-muted/40">
-                    <p className="text-xs text-muted-foreground mb-1">Clinical Experience</p>
-                    <p className="text-base font-semibold text-white">{doctor.experience || 0} Years</p>
-                  </div>
-                </div>
 
-                <div className="p-3.5 rounded-xl bg-background/60 border border-muted/40">
-                  <p className="text-xs text-muted-foreground mb-1">Professional Bio / Practice Statement</p>
-                  <p className="text-sm text-gray-200 leading-relaxed">
-                    {doctor.description || "No description provided yet."}
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-background/60 border border-muted/40 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-0.5">Verification Credential Document</p>
-                    <p className="text-xs text-white truncate max-w-sm font-mono">
-                      {doctor.credentialUrl || "No document URL on file"}
-                    </p>
-                  </div>
-                  {doctor.credentialUrl && (
-                    <Button asChild size="sm" variant="outline" className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40">
-                      <a href={doctor.credentialUrl} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="h-4 w-4 mr-1.5" /> View Document
-                      </a>
-                    </Button>
+                  {Number(withdrawAmount) > 0 && (
+                    <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-800/40 space-y-2 text-xs">
+                      <p className="font-semibold text-emerald-300 uppercase text-[10px]">
+                        Payout Breakdown (5% Platform Fee)
+                      </p>
+                      <div className="flex justify-between text-gray-300">
+                        <span>Requested Amount:</span>
+                        <span>{formatNaira(breakdown.requestedAmount)}</span>
+                      </div>
+                      <div className="flex justify-between text-amber-400">
+                        <span>Platform Fee (5% deducted):</span>
+                        <span>-{formatNaira(breakdown.platformFee)}</span>
+                      </div>
+                      <div className="flex justify-between pt-2 border-t border-emerald-800/40 font-bold text-sm text-emerald-400">
+                        <span>You Will Receive (95%):</span>
+                        <span>{formatNaira(breakdown.netAmount)}</span>
+                      </div>
+                    </div>
                   )}
-                </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs text-gray-300">Bank Name</Label>
+                    <Input
+                      required
+                      placeholder="e.g. GTBank / Access Bank"
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      className="bg-background/80 border-emerald-900/40 text-sm"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs text-gray-300">Account Number</Label>
+                    <Input
+                      required
+                      placeholder="0123456789"
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value)}
+                      className="bg-background/80 border-emerald-900/40 text-sm font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs text-gray-300">Account Name</Label>
+                    <Input
+                      required
+                      placeholder="Dr. John Doe"
+                      value={accountName}
+                      onChange={(e) => setAccountName(e.target.value)}
+                      className="bg-background/80 border-emerald-900/40 text-sm"
+                    />
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={withdrawing || doctor.availableBalance < 1000}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                  >
+                    {withdrawing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      `Withdraw ${Number(withdrawAmount) > 0 ? formatNaira(breakdown.netAmount) : "Funds"}`
+                    )}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-2 border-emerald-900/40 bg-muted/20 overflow-hidden">
+              <CardHeader>
+                <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-emerald-400" />
+                  Withdrawal Requests History
+                </CardTitle>
+                <CardDescription className="text-xs text-muted-foreground">
+                  5% platform fee is deducted automatically upon request.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                {doctor.withdrawals && doctor.withdrawals.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                          <th className="py-3 px-4 font-semibold">Date</th>
+                          <th className="py-3 px-4 font-semibold">Bank Account</th>
+                          <th className="py-3 px-4 font-semibold">Requested</th>
+                          <th className="py-3 px-4 font-semibold">5% Fee</th>
+                          <th className="py-3 px-4 font-semibold">You Receive</th>
+                          <th className="py-3 px-4 font-semibold">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-emerald-900/20">
+                        {doctor.withdrawals.map((w) => (
+                          <tr key={w.id} className="hover:bg-muted/20">
+                            <td className="py-3 px-4 whitespace-nowrap text-xs text-gray-300">
+                              {format(new Date(w.createdAt), "MMM d, yyyy")}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap text-xs">
+                              <p className="font-semibold text-white">{w.bankName}</p>
+                              <p className="text-muted-foreground font-mono">{w.accountNumber}</p>
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap text-gray-300">
+                              {formatNaira(w.requestedAmount)}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap text-amber-400">
+                              -{formatNaira(w.platformFee)}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap font-bold text-emerald-400">
+                              {formatNaira(w.netAmount)}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] ${
+                                  w.status === "PAID"
+                                    ? "text-emerald-400 border-emerald-700/40"
+                                    : w.status === "REJECTED"
+                                    ? "text-red-400 border-red-700/40"
+                                    : "text-amber-400 border-amber-700/40"
+                                }`}
+                              >
+                                {w.status}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="p-10 text-center text-xs text-muted-foreground">
+                    No withdrawal requests submitted yet.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* 4. PROFILE & FEE SETTINGS */}
+        <TabsContent value="profile" className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card className="border-emerald-900/30 bg-muted/20">
+              <CardHeader>
+                <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
+                  <Banknote className="h-5 w-5 text-emerald-400" />
+                  Set Consultation Fee
+                </CardTitle>
+                <CardDescription className="text-xs text-muted-foreground">
+                  Displayed on your public profile card and charged when patients book.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSaveFee} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-gray-300">Consultation Rate (₦)</Label>
+                    <Input
+                      type="number"
+                      min="1000"
+                      step="500"
+                      required
+                      value={feeInput}
+                      onChange={(e) => setFeeInput(e.target.value)}
+                      className="bg-background/80 border-emerald-900/40 text-base font-bold text-emerald-400"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={savingFee}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                  >
+                    {savingFee ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                    Update Consultation Fee
+                  </Button>
+                </form>
               </CardContent>
             </Card>
 
             <Card className="border-emerald-900/30 bg-muted/20">
               <CardHeader>
                 <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
-                  <Award className="h-5 w-5 text-emerald-400" />
-                  Verification Status
+                  <Stethoscope className="h-5 w-5 text-emerald-400" />
+                  Clinical Profile Summary
                 </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  Official platform licensing status
-                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-800/40 text-center">
-                  <ShieldCheck className="h-10 w-10 text-emerald-400 mx-auto mb-2" />
-                  <p className="text-base font-bold text-white">Full Clinical Certification</p>
-                  <p className="text-xs text-emerald-400 mt-1">Status: VERIFIED DOCTOR</p>
+              <CardContent className="space-y-3 text-xs sm:text-sm">
+                <div className="flex justify-between py-2 border-b border-muted/30">
+                  <span className="text-muted-foreground">Specialty:</span>
+                  <strong className="text-white">{doctor.specialty}</strong>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Your identity, license, and credentials have been thoroughly vetted by DocLink Administrative Board.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        {/* 4. EARNINGS & CREDITS TAB */}
-        <TabsContent value="earnings" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="border-emerald-900/40 bg-muted/20">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
-                  <Coins className="h-5 w-5 text-emerald-400" />
-                  Credits Earned
-                </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  Consultation fee allocations
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="p-4 rounded-xl bg-background/80 border border-emerald-900/40 text-center">
-                  <p className="text-xs text-muted-foreground uppercase font-semibold">Accumulated Balance</p>
-                  <p className="text-4xl font-extrabold text-emerald-400 my-1">{doctor.creadits}</p>
-                  <p className="text-xs text-muted-foreground">Earned Credits</p>
+                <div className="flex justify-between py-2 border-b border-muted/30">
+                  <span className="text-muted-foreground">Experience:</span>
+                  <strong className="text-white">{doctor.experience} Years</strong>
                 </div>
-                <div className="p-3 rounded-lg bg-muted/30 border border-muted/40 text-xs text-muted-foreground">
-                  For every completed consultation, 2 credits are transferred directly to your balance.
+                <div className="flex justify-between py-2 border-b border-muted/30">
+                  <span className="text-muted-foreground">Credentials:</span>
+                  {doctor.credentialUrl ? (
+                    <a
+                      href={doctor.credentialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-400 hover:underline flex items-center gap-1"
+                    >
+                      View Document <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  ) : (
+                    <span className="text-muted-foreground">None</span>
+                  )}
                 </div>
-              </CardContent>
-            </Card>
-
-            <Card className="md:col-span-2 border-emerald-900/40 bg-muted/20">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
-                  <History className="h-5 w-5 text-emerald-400" />
-                  Credit Transactions Ledger
-                </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  History of incoming consultation credits and platform settlements
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {doctor.transactions && doctor.transactions.length > 0 ? (
-                  <div className="space-y-2.5 max-h-[400px] overflow-y-auto pr-1">
-                    {doctor.transactions.map((tx) => (
-                      <div
-                        key={tx.id}
-                        className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-muted/40 text-xs"
-                      >
-                        <div>
-                          <p className="font-medium text-white">{tx.description || tx.type}</p>
-                          <p className="text-[10px] text-muted-foreground">
-                            {format(new Date(tx.createdAt), "MMM d, yyyy 'at' h:mm a")}
-                          </p>
-                        </div>
-                        <span
-                          className={`font-mono font-bold text-sm ${
-                            tx.amount > 0 ? "text-emerald-400" : "text-amber-400"
-                          }`}
-                        >
-                          {tx.amount > 0 ? `+${tx.amount}` : tx.amount} Credits
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-10 text-muted-foreground text-sm">
-                    No transactions recorded yet. Completed appointments will generate credit records here.
-                  </div>
-                )}
               </CardContent>
             </Card>
           </div>

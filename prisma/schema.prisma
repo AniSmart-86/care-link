@@ -10,25 +10,40 @@ datasource db {
 
 model User {
   id          String   @id @default(uuid())
-  clerkUserId String   @unique
+  clerkUserId String?  @unique
   email       String   @unique
+  password    String?
   name        String?
+  phone       String?
   imageUrl    String?
   role        UserRole @default(UNASSIGNED)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  creadits           Int                 @default(0)
+  // Failed login tracking (4 attempts limit)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+
+  // Password reset flow
+  resetPasswordToken   String?
+  resetPasswordExpires DateTime?
+
+  // Doctor consultation fees & financials
+  consultationFee    Float?              @default(10000)
+  totalEarnings      Float               @default(0)
+  availableBalance   Float               @default(0)
   specialty          String?
   experience         Int?
   credentialUrl      String?
   description        String?             @db.Text
   verificationStatus VerificationStatus? @default(PENDING)
 
-  patientAppointments Appointment[]       @relation("PatientAppointments")
-  doctorAppointments  Appointment[]       @relation("DoctorAppointments")
+  patientAppointments Appointment[]          @relation("PatientAppointments")
+  doctorAppointments  Appointment[]          @relation("DoctorAppointments")
   availabilities      Availability[]
-  transactions        CreditTransaction[]
+  transactions        FinancialTransaction[]
+  withdrawals         WithdrawalRequest[]
+  labReports          LabReport[]
 }
 
 enum UserRole {
@@ -73,6 +88,18 @@ model Appointment {
   notes              String?           @db.Text
   patientDescription String?           @db.Text
 
+  // Paystack payment details
+  isPaid           Boolean @default(false)
+  amountPaid       Float?
+  paymentReference String?
+
+  // Cancellation & Refund tracking
+  cancelledBy        String?
+  cancellationReason String?       @db.Text
+  cancelledAt        DateTime?
+  refundStatus       RefundStatus  @default(NONE)
+  refundUpdatedAt    DateTime?
+
   videoSessionId    String?
   videoSessionToken String?
 
@@ -89,19 +116,66 @@ enum AppointmentStatus {
   CANCELED
 }
 
-model CreditTransaction {
-  id          String          @id @default(uuid())
-  userId      String
-  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  amount      Int
-  type        TransactionType
-  packageId   String?
-  createdAt   DateTime        @default(now())
-  description String?
+enum RefundStatus {
+  NONE
+  PENDING
+  PAID
 }
 
-enum TransactionType {
-  CREDIT_PURCHASE
-  APPOINTMENT_DEDUCTION
-  ADMIN_ADJUSTMENT
+model LabReport {
+  id             String   @id @default(uuid())
+  patientId      String
+  patient        User     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  title          String
+  testType       String?
+  summary        String   @db.Text
+  markersJson    String   @db.Text
+  healthTipsJson String   @db.Text
+  urgency        String   @default("NORMAL")
+  rawInputText   String?  @db.Text
+  imagePreview   String?  @db.Text
+  createdAt      DateTime @default(now())
+}
+
+model WithdrawalRequest {
+  id              String           @id @default(uuid())
+  doctorId        String
+  doctor          User             @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  requestedAmount Float
+  platformFee     Float
+  netAmount       Float
+  status          WithdrawalStatus @default(PENDING)
+  bankName        String
+  accountNumber   String
+  accountName     String
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+}
+
+model FinancialTransaction {
+  id          String                   @id @default(uuid())
+  userId      String
+  user        User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount      Float
+  type        FinancialTransactionType
+  reference   String?
+  description String?
+  createdAt   DateTime                 @default(now())
+}
+
+enum FinancialTransactionType {
+  CONSULTATION_PAYMENT
+  CONSULTATION_EARNING
+  PLATFORM_FEE
+  WITHDRAWAL
+  WITHDRAWAL_REFUND
+  APPOINTMENT_REFUND
 }

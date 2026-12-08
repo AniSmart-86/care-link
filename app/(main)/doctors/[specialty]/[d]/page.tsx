@@ -1,47 +1,58 @@
 "use client";
 
-import { useParams, redirect } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getAvailableTimeSlots, getDoctorById } from "@/actions/appointments";
 import DoctorsProfile from "./_components/doctorsProfile";
+import { Loader2 } from "lucide-react";
 
 export default function DoctorProfilePage() {
-  const { id } = useParams<{ id: string }>();
+  const params = useParams<{ specialty: string; d: string }>();
+  const router = useRouter();
+  const doctorId = params?.d;
+
   const [doctor, setDoctor] = useState<any>(null);
-  const [days, setDays] = useState<string[]>([]);
+  const [days, setDays] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
-      try {
-        if (!id) {
-          redirect("/doctors");
-          return;
-        }
+      if (!doctorId) {
+        router.push("/doctors");
+        return;
+      }
 
+      try {
         const [doctorData, slotsData] = await Promise.all([
-          getDoctorById(id),
-          getAvailableTimeSlots(id),
+          getDoctorById(doctorId),
+          getAvailableTimeSlots(doctorId),
         ]);
 
         if (!doctorData?.doctor) {
-          redirect("/doctors");
+          router.push("/doctors");
         } else {
           setDoctor(doctorData.doctor);
           setDays(slotsData.days || []);
         }
       } catch (error) {
         console.error("Error loading doctor profile:", error);
-        redirect("/doctors");
+        router.push("/doctors");
       } finally {
         setLoading(false);
       }
     }
 
     load();
-  }, [id]);
+  }, [doctorId, router]);
 
-  if (loading) return <p>Loading doctor profile...</p>;
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+        <p className="text-sm">Loading doctor profile and availability...</p>
+      </div>
+    );
+  }
 
   if (!doctor) return null;
 

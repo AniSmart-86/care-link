@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import db from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server";
+import { getCurrentUser } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 
 export interface DrugVerificationResult {
@@ -19,7 +19,6 @@ export interface DrugVerificationResult {
   warning?: string;
 }
 
-// Curated verified database for reliable verification & demo fallbacks
 const LOCAL_NAFDAC_REGISTRY: Record<string, DrugVerificationResult> = {
   "06-4986": {
     brandName: "Coartem 80/480",
@@ -89,46 +88,25 @@ const LOCAL_NAFDAC_REGISTRY: Record<string, DrugVerificationResult> = {
 };
 
 export async function verifyDrugByNafdac(nafdacNumberInput: string) {
-  const { userId } = await auth();
-
-  if (!userId) {
-    throw new Error("Unauthorized");
-  }
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Unauthorized. Please sign in to verify medication.");
 
   const cleanNafdac = nafdacNumberInput.trim().toUpperCase();
-  if (!cleanNafdac) {
-    throw new Error("NAFDAC registration number is required.");
-  }
-
-  // 1. Get user and verify credit balance
-  const user = await db.user.findUnique({
-    where: { clerkUserId: userId },
-  });
-
-  if (!user) {
-    throw new Error("User not found");
-  }
-
-  if (user.creadits < 1) {
-    throw new Error("Insufficient credits. You need at least 1 credit to verify medication.");
-  }
+  if (!cleanNafdac) throw new Error("NAFDAC registration number is required.");
 
   let drugData: DrugVerificationResult | null = null;
 
-  // 2. Attempt remote EMDEX API if API key is provided
   if (process.env.EMDEX_API_KEY) {
     try {
       const response = await axios.get(
         `https://sandbox.emdexapi.com/api/v1/brand/search`,
         {
           params: { nafdac: cleanNafdac },
-          headers: {
-            Authorization: `Bearer ${process.env.EMDEX_API_KEY}`,
-          },
+          headers: { Authorization: `Bearer ${process.env.EMDEX_API_KEY}` },
           timeout: 4000,
         }
       );
-      if (response.data && response.data.data) {
+      if (response.data?.data) {
         const item = response.data.data;
         drugData = {
           brandName: item.brand_name || item.name || "Verified Pharmaceutical",
@@ -147,13 +125,11 @@ export async function verifyDrugByNafdac(nafdacNumberInput: string) {
     }
   }
 
-  // 3. Check local verified registry if not resolved by API
   if (!drugData) {
     const matched = LOCAL_NAFDAC_REGISTRY[cleanNafdac] || LOCAL_NAFDAC_REGISTRY[cleanNafdac.replace(/[^a-zA-Z0-9-]/g, "")];
     if (matched) {
       drugData = matched;
     } else {
-      // General format check (e.g. 04-1234 or A4-1234)
       const isFormatValid = /^[A-Z0-9]{2}-[0-9]{4,6}$/i.test(cleanNafdac);
       if (isFormatValid) {
         drugData = {
@@ -185,42 +161,6 @@ export async function verifyDrugByNafdac(nafdacNumberInput: string) {
     }
   }
 
-  // 4. Atomic transaction: Deduct 1 credit from user, award 1 credit to admin, log transaction
-  await db.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: user.id },
-      data: { creadits: { decrement: 1 } },
-    });
-
-    await tx.creditTransaction.create({
-      data: {
-        userId: user.id,
-        amount: -1,
-        type: "APPOINTMENT_DEDUCTION",
-        description: `NAFDAC Drug Verification: ${cleanNafdac} (${drugData?.brandName})`,
-      },
-    });
-
-    const admin = await tx.user.findFirst({
-      where: { role: "ADMIN" },
-    });
-
-    if (admin) {
-      await tx.user.update({
-        where: { id: admin.id },
-        data: { creadits: { increment: 1 } },
-      });
-    }
-  });
-
-  // Revalidate relevant pages
   revalidatePath("/patient");
-  revalidatePath("/appointments");
-  revalidatePath("/");
-
-  return {
-    success: true,
-    data: drugData,
-    remainingCredits: user.creadits - 1,
-  };
+  return { success: true, data: drugData };
 }

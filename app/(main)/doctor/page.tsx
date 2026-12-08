@@ -7,13 +7,17 @@ import DoctorDashboardView from "./_components/doctorDashboardView";
 
 export const metadata = {
   title: "Doctor Dashboard - DocLink Telehealth",
-  description: "Clinical consultation management, availability settings, and patient scheduling.",
+  description: "Consultations, fee settings, availability schedule, and payout withdrawals.",
 };
 
 const DoctorDashboard = async () => {
   const user = await getCurrentUser();
 
-  if (!user || user.role !== "DOCTOR") {
+  if (!user) {
+    redirect("/sign-in");
+  }
+
+  if (user.role !== "DOCTOR") {
     redirect("/onboarding");
   }
 
@@ -27,7 +31,7 @@ const DoctorDashboard = async () => {
   ]);
 
   const slots =
-    availabilityData.slots?.map((slot) => ({
+    availabilityData.slots?.map((slot: any) => ({
       id: slot.id,
       startTime: slot.startTime.toISOString(),
       endTime: slot.endTime.toISOString(),
@@ -44,9 +48,12 @@ const DoctorDashboard = async () => {
         experience: user.experience,
         description: user.description,
         credentialUrl: user.credentialUrl,
-        creadits: user.creadits,
+        consultationFee: user.consultationFee ?? 15000,
+        totalEarnings: user.totalEarnings ?? 0,
+        availableBalance: user.availableBalance ?? 0,
         verificationStatus: user.verificationStatus,
         transactions: user.transactions || [],
+        withdrawals: user.withdrawals || [],
       }}
       appointments={appointmentsData.appointments || []}
       slots={slots}

@@ -6,81 +6,99 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import AppointmentCard, { Appointment } from "@/components/appointmentCard";
+import AppointmentCard from "@/components/appointmentCard";
 import DrugVerification from "@/components/drugVerification";
 import AiHealthAssistant from "@/components/aiHealthAssistant";
+import LabTestAnalyzer from "@/components/labTestAnalyzer";
+import PatientHealthHistory from "@/components/patientHealthHistory";
 import {
-  AlertCircle,
+  AlertTriangle,
   ArrowRight,
+  Banknote,
   Bot,
   Calendar,
   CheckCircle2,
-  Clock,
-  Coins,
   CreditCard,
-  History,
+  FileText,
+  FlaskConical,
+  LayoutGrid,
   Pill,
   Plus,
+  Receipt,
   ShieldCheck,
   Sparkles,
   Stethoscope,
-  TrendingUp,
+  Table as TableIcon,
   User,
   Video,
 } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
+import { formatNaira } from "@/lib/types";
+import { LabAnalysisResult } from "@/actions/lab-analyzer";
 
 interface PatientDashboardViewProps {
   user: {
     id: string;
     name: string | null;
     email: string;
+    phone?: string | null;
     imageUrl: string | null;
-    creadits: number;
     transactions: {
       id: string;
       amount: number;
       type: string;
+      reference?: string | null;
       description: string | null;
       createdAt: Date | string;
     }[];
   };
   appointments: any[];
+  labReports: LabAnalysisResult[];
 }
 
 export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
   user,
   appointments,
+  labReports: initialLabReports,
 }) => {
   const searchParams = useSearchParams();
   const router = useRouter();
   const initialTab = searchParams.get("tab") || "overview";
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [credits, setCredits] = useState(user.creadits);
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [labReports, setLabReports] = useState<LabAnalysisResult[]>(initialLabReports);
 
   useEffect(() => {
     const tabParam = searchParams.get("tab");
     if (tabParam && tabParam !== activeTab) {
       setActiveTab(tabParam);
     }
-  }, [searchParams]);
+  }, [searchParams, activeTab]);
+
+  useEffect(() => {
+    setLabReports(initialLabReports);
+  }, [initialLabReports]);
 
   const handleTabChange = (value: string) => {
     setActiveTab(value);
     router.replace(`/patient?tab=${value}`, { scroll: false });
   };
 
-  // Filter appointments
   const upcomingAppointments = appointments.filter(
     (a) => a.status === "SCHEDULED" && new Date(a.endTime) >= new Date()
   );
   const pastAppointments = appointments.filter(
     (a) => a.status === "COMPLETED" || (a.status === "SCHEDULED" && new Date(a.endTime) < new Date())
   );
-  const cancelledAppointments = appointments.filter((a) => a.status === "CANCELED");
+  const pendingRefundAppointments = appointments.filter(
+    (a) => a.status === "CANCELED" && a.refundStatus === "PENDING"
+  );
 
-  // Check if any appointment is active right now (or within 15 min window)
+  const totalSpent = appointments
+    .filter((a) => a.isPaid)
+    .reduce((sum, a) => sum + Number(a.amountPaid || 0), 0);
+
   const activeNow = upcomingAppointments.find((a) => {
     const now = new Date().getTime();
     const start = new Date(a.startTime).getTime();
@@ -89,12 +107,12 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
   });
 
   return (
-    <div className="container mx-auto px-4 max-w-7xl space-y-8">
-      {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950/70 via-muted/50 to-emerald-950/70 border border-emerald-800/40 p-6 md:p-8 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-2xl shadow-inner">
+    <div className="container mx-auto px-3 sm:px-4 max-w-7xl space-y-6">
+      {/* Welcome Banner (Mobile Optimized) */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950/70 via-muted/50 to-emerald-950/70 border border-emerald-800/40 p-5 sm:p-8 shadow-xl no-print">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xl flex-shrink-0">
               {user.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -103,489 +121,552 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
                   className="w-full h-full object-cover rounded-2xl"
                 />
               ) : (
-                <User className="h-8 w-8" />
+                <User className="h-7 w-7" />
               )}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-3xl font-extrabold text-white truncate">
                   Welcome, {user.name || "Patient"}
                 </h1>
-                <Badge variant="outline" className="bg-emerald-900/40 text-emerald-400 border-emerald-700/40 text-xs">
+                <Badge variant="outline" className="bg-emerald-900/40 text-emerald-400 border-emerald-700/40 text-[10px]">
                   Patient Portal
                 </Badge>
               </div>
-              <p className="text-muted-foreground text-sm mt-1">
-                Manage your consultations, check symptoms, and verify medications in one place.
+              <p className="text-muted-foreground text-xs sm:text-sm mt-1">
+                Analyze lab results, manage printable health histories, verify drugs, and book specialists.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="px-4 py-2 rounded-xl bg-background/80 border border-emerald-800/40 shadow-sm flex items-center gap-3">
-              <Coins className="h-5 w-5 text-emerald-400" />
-              <div>
-                <p className="text-[10px] text-muted-foreground uppercase font-semibold">Available Credits</p>
-                <p className="text-xl font-bold text-emerald-400">{credits} <span className="text-xs font-normal text-muted-foreground">Credits</span></p>
-              </div>
-            </div>
-
-            <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-md shadow-emerald-950/40">
-              <Link href="/doctors">
-                <Plus className="h-4 w-4 mr-1.5" /> Book Doctor
-              </Link>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <Button
+              type="button"
+              onClick={() => handleTabChange("lab-analyzer")}
+              variant="outline"
+              size="sm"
+              className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 h-10 px-4"
+            >
+              <FlaskConical className="h-4 w-4 mr-1.5" /> Analyze Lab Result
             </Button>
-            <Button asChild variant="outline" size="sm" className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40">
-              <Link href="/pricing">
-                <CreditCard className="h-4 w-4 mr-1.5" /> Top Up Credits
+            <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-10 px-4">
+              <Link href="/doctors">
+                <Plus className="h-4 w-4 mr-1.5" /> Book Consultation
               </Link>
             </Button>
           </div>
         </div>
       </div>
 
+      {/* Pending Refunds Alert Banner (When Doctor Cancels) */}
+      {pendingRefundAppointments.length > 0 && (
+        <Card className="border-amber-600/60 bg-amber-950/30 no-print">
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm sm:text-base font-bold text-amber-300 flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-400" />
+                Refund Pending Notice ({pendingRefundAppointments.length})
+              </h3>
+              <Badge className="bg-amber-600 text-white text-[10px]">Refund Pending</Badge>
+            </div>
+            {pendingRefundAppointments.map((apt) => (
+              <div key={apt.id} className="text-xs text-gray-200 bg-background/50 p-3 rounded-lg border border-amber-900/40">
+                <p>
+                  Consultation with <strong>Dr. {apt.doctor?.name}</strong> (
+                  {format(new Date(apt.startTime), "MMM d, yyyy 'at' h:mm a")}) was cancelled by{" "}
+                  <strong>{apt.cancelledBy || "Doctor"}</strong>.
+                </p>
+                <p className="text-amber-300 mt-1">
+                  <strong>Reason:</strong> {apt.cancellationReason || "Schedule adjustment"} •{" "}
+                  <strong>Refund Amount:</strong> {formatNaira(apt.amountPaid || 0)} (Pending Admin Processing)
+                </p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Active Consultation Alert Banner */}
       {activeNow && (
-        <Card className="border-2 border-emerald-500 bg-gradient-to-r from-emerald-950/90 to-background shadow-2xl animate-pulse">
-          <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="p-3 rounded-full bg-emerald-500 text-black">
-                <Video className="h-6 w-6" />
+        <Card className="border-2 border-emerald-500 bg-gradient-to-r from-emerald-950/90 to-background shadow-2xl no-print">
+          <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-full bg-emerald-500 text-black flex-shrink-0">
+                <Video className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                   Live Consultation Ready
-                  <Badge className="bg-emerald-600 text-white text-xs">Starting Now</Badge>
+                  <Badge className="bg-emerald-600 text-white text-[10px]">Live</Badge>
                 </h3>
-                <p className="text-sm text-gray-300">
-                  Your appointment with Dr. {activeNow.doctor?.name || "Specialist"} ({activeNow.doctor?.specialty}) is ready to join.
+                <p className="text-xs sm:text-sm text-gray-300">
+                  Dr. {activeNow.doctor?.name || "Specialist"} ({activeNow.doctor?.specialty}) is waiting.
                 </p>
               </div>
             </div>
 
             <Button
               asChild
-              size="lg"
-              className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-black font-bold shadow-lg"
+              size="sm"
+              className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-black font-bold h-10 px-5"
             >
-              <Link href={`/video-call?sessionId=${activeNow.videoSessionId}&token=${activeNow.videoSessionToken}&appointmentId=${activeNow.id}`}>
-                <Video className="h-5 w-5 mr-2" />
-                Join Video Call Now
+              <Link
+                href={`/video-call?sessionId=${activeNow.videoSessionId}&token=${activeNow.videoSessionToken}&appointmentId=${activeNow.id}`}
+              >
+                <Video className="h-4 w-4 mr-2" />
+                Join Video Call
               </Link>
             </Button>
           </CardContent>
         </Card>
       )}
 
-      {/* Main Tabs Navigation */}
+      {/* Main Mobile-First Scrollable Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
-        <TabsList className="bg-muted/30 border border-emerald-900/30 p-1.5 rounded-xl h-auto flex flex-wrap gap-1">
-          <TabsTrigger
-            value="overview"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Sparkles className="h-4 w-4" />
-            <span>Overview</span>
-          </TabsTrigger>
+        <div className="overflow-x-auto pb-1 -mx-3 px-3 sm:mx-0 sm:px-0 no-print">
+          <TabsList className="bg-muted/30 border border-emerald-900/30 p-1.5 rounded-xl h-auto inline-flex min-w-full sm:w-auto gap-1">
+            <TabsTrigger
+              value="overview"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>Overview</span>
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="appointments"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Calendar className="h-4 w-4" />
-            <span>My Appointments</span>
-            {upcomingAppointments.length > 0 && (
-              <Badge className="ml-1 bg-emerald-500 text-black text-[10px] px-1.5 py-0 h-4">
-                {upcomingAppointments.length}
-              </Badge>
-            )}
-          </TabsTrigger>
+            <TabsTrigger
+              value="lab-analyzer"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <FlaskConical className="h-4 w-4" />
+              <span>Lab Analyzer</span>
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="ai-checker"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Bot className="h-4 w-4" />
-            <span>AI Health Assistant</span>
-            <span className="relative flex h-2 w-2 ml-0.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-          </TabsTrigger>
+            <TabsTrigger
+              value="health-history"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <FileText className="h-4 w-4" />
+              <span>Health History & PDF</span>
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="drug-verification"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Pill className="h-4 w-4" />
-            <span>Drug Verification</span>
-          </TabsTrigger>
+            <TabsTrigger
+              value="appointments"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Calendar className="h-4 w-4" />
+              <span>Appointments</span>
+              {upcomingAppointments.length > 0 && (
+                <Badge className="ml-0.5 bg-emerald-500 text-black text-[10px] px-1.5 py-0 h-4">
+                  {upcomingAppointments.length}
+                </Badge>
+              )}
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="credits"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Coins className="h-4 w-4" />
-            <span>Credits & Wallet</span>
-          </TabsTrigger>
-        </TabsList>
+            <TabsTrigger
+              value="ai-checker"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Bot className="h-4 w-4" />
+              <span>AI Chat</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="drug-verification"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Pill className="h-4 w-4" />
+              <span>Verify Drugs</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="payments"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Receipt className="h-4 w-4" />
+              <span>Payments</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* 1. OVERVIEW TAB */}
         <TabsContent value="overview" className="space-y-6">
-          {/* Quick Stats Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <Card className="border-emerald-900/30 bg-muted/20">
-              <CardContent className="p-5 flex items-center justify-between">
+              <CardContent className="p-4 sm:p-5 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase font-semibold">Credit Balance</p>
-                  <p className="text-2xl font-bold text-white mt-1">{credits}</p>
-                  <p className="text-[11px] text-emerald-400 mt-0.5">2 credits per consultation</p>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Lab Reports</p>
+                  <p className="text-xl sm:text-2xl font-bold text-white mt-1">{labReports.length}</p>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-                  <Coins className="h-6 w-6" />
+                <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+                  <FlaskConical className="h-5 w-5" />
                 </div>
               </CardContent>
             </Card>
 
             <Card className="border-emerald-900/30 bg-muted/20">
-              <CardContent className="p-5 flex items-center justify-between">
+              <CardContent className="p-4 sm:p-5 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase font-semibold">Upcoming Calls</p>
-                  <p className="text-2xl font-bold text-white mt-1">{upcomingAppointments.length}</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Scheduled sessions</p>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Upcoming</p>
+                  <p className="text-xl sm:text-2xl font-bold text-white mt-1">{upcomingAppointments.length}</p>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-                  <Calendar className="h-6 w-6" />
+                <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+                  <Calendar className="h-5 w-5" />
                 </div>
               </CardContent>
             </Card>
 
             <Card className="border-emerald-900/30 bg-muted/20">
-              <CardContent className="p-5 flex items-center justify-between">
+              <CardContent className="p-4 sm:p-5 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase font-semibold">Completed</p>
-                  <p className="text-2xl font-bold text-white mt-1">{pastAppointments.length}</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Past consultations</p>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Completed</p>
+                  <p className="text-xl sm:text-2xl font-bold text-white mt-1">{pastAppointments.length}</p>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-                  <CheckCircle2 className="h-6 w-6" />
+                <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+                  <CheckCircle2 className="h-5 w-5" />
                 </div>
               </CardContent>
             </Card>
 
             <Card className="border-emerald-900/30 bg-muted/20">
-              <CardContent className="p-5 flex items-center justify-between">
+              <CardContent className="p-4 sm:p-5 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground uppercase font-semibold">Patient Status</p>
-                  <p className="text-2xl font-bold text-emerald-400 mt-1">Active</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">Verified profile</p>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Total Paid</p>
+                  <p className="text-lg sm:text-2xl font-bold text-emerald-400 mt-1">{formatNaira(totalSpent)}</p>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-                  <ShieldCheck className="h-6 w-6" />
+                <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+                  <Banknote className="h-5 w-5" />
                 </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Quick Action Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Card A: AI Symptom Checker Feature */}
-            <Card className="border-emerald-800/40 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30 hover:border-emerald-700/60 transition-all">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+            <Card className="border-emerald-800/40 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30">
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-800/40 text-emerald-400">
-                    <Bot className="h-6 w-6" />
+                    <FlaskConical className="h-5 w-5" />
                   </div>
                   <div>
-                    <CardTitle className="text-lg font-bold text-white">AI Health Assistant</CardTitle>
+                    <CardTitle className="text-base sm:text-lg font-bold text-white">AI Lab Test Analyzer</CardTitle>
                     <CardDescription className="text-xs text-emerald-400">
-                      Smart triage & clinical specialty recommendations
+                      Snap or upload lab test results
                     </CardDescription>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Experiencing health discomfort or new symptoms? Chat with our AI clinical assistant to get immediate insights and a recommendation on the best doctor specialty to book.
+              <CardContent className="space-y-3">
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  Take a photo or upload your lab slip to get plain-English explanations and tailored health tips.
                 </p>
                 <Button
-                  onClick={() => handleTabChange("ai-checker")}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                  onClick={() => handleTabChange("lab-analyzer")}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs sm:text-sm"
                 >
-                  <Bot className="h-4 w-4 mr-2" />
-                  Launch AI Symptom Checker
+                  <FlaskConical className="h-4 w-4 mr-2" />
+                  Analyze Lab Report
                   <ArrowRight className="h-4 w-4 ml-1.5" />
                 </Button>
               </CardContent>
             </Card>
 
-            {/* Card B: NAFDAC Drug Verification Feature */}
-            <Card className="border-emerald-800/40 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30 hover:border-emerald-700/60 transition-all">
+            <Card className="border-emerald-800/40 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30">
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-800/40 text-emerald-400">
-                    <Pill className="h-6 w-6" />
+                    <FileText className="h-5 w-5" />
                   </div>
                   <div>
-                    <CardTitle className="text-lg font-bold text-white">NAFDAC Drug Verification</CardTitle>
+                    <CardTitle className="text-base sm:text-lg font-bold text-white">Printable Health History</CardTitle>
                     <CardDescription className="text-xs text-emerald-400">
-                      Check authenticity of medicines & guard against counterfeits
+                      Export medical records as PDF
                     </CardDescription>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  Verify your medications against official regulatory registries. Confirm registered manufacturer, dosage strength, and expiration validity using your NAFDAC registration code.
+              <CardContent className="space-y-3">
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  Review your documented lab results and doctor clinical notes, then print or export as PDF anytime.
                 </p>
                 <Button
-                  onClick={() => handleTabChange("drug-verification")}
+                  onClick={() => handleTabChange("health-history")}
                   variant="outline"
-                  className="w-full border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 hover:text-white font-medium"
+                  className="w-full border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 text-xs sm:text-sm"
                 >
-                  <Pill className="h-4 w-4 mr-2" />
-                  Verify Medication
+                  <FileText className="h-4 w-4 mr-2" />
+                  Open Health History
                   <ArrowRight className="h-4 w-4 ml-1.5" />
                 </Button>
               </CardContent>
             </Card>
-          </div>
 
-          {/* Upcoming Consultations Preview */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-emerald-400" />
-                Upcoming Consultations
-              </h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleTabChange("appointments")}
-                className="text-xs text-emerald-400 hover:text-emerald-300"
-              >
-                View All ({appointments.length}) <ArrowRight className="h-3.5 w-3.5 ml-1" />
-              </Button>
-            </div>
-
-            {upcomingAppointments.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4">
-                {upcomingAppointments.slice(0, 2).map((appointment) => (
-                  <AppointmentCard
-                    key={appointment.id}
-                    appointment={appointment}
-                    userRole="PATIENT"
-                  />
-                ))}
-              </div>
-            ) : (
-              <Card className="border-emerald-900/30 bg-muted/10 p-8 text-center">
-                <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                <h3 className="text-base font-semibold text-white mb-1">No Upcoming Appointments</h3>
-                <p className="text-xs text-muted-foreground max-w-sm mx-auto mb-4">
-                  You do not have any scheduled consultations. Choose a specialty and book your appointment with a verified doctor.
+            <Card className="border-emerald-800/40 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30">
+              <CardHeader className="pb-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-800/40 text-emerald-400">
+                    <Bot className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base sm:text-lg font-bold text-white">AI Health Chat & Drug Check</CardTitle>
+                    <CardDescription className="text-xs text-emerald-400">
+                      Symptom guidance & verification
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  Chat about symptoms to find the right doctor specialty or verify medication authenticity.
                 </p>
-                <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                  <Link href="/doctors">
-                    <Stethoscope className="h-4 w-4 mr-2" />
-                    Find Doctors Now
-                  </Link>
-                </Button>
-              </Card>
-            )}
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    onClick={() => handleTabChange("ai-checker")}
+                    variant="outline"
+                    className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 text-xs"
+                  >
+                    AI Chat
+                  </Button>
+                  <Button
+                    onClick={() => handleTabChange("drug-verification")}
+                    variant="outline"
+                    className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 text-xs"
+                  >
+                    Verify Drugs
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </TabsContent>
 
-        {/* 2. APPOINTMENTS TAB */}
-        <TabsContent value="appointments" className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-emerald-400" />
-                My Consultations
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Join active video rooms, view notes from doctors, or manage bookings.
-              </p>
-            </div>
-
-            <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
-              <Link href="/doctors">
-                <Plus className="h-4 w-4 mr-1.5" /> Book New Consultation
-              </Link>
-            </Button>
-          </div>
-
-          {/* Upcoming Section */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Badge className="bg-emerald-900/40 text-emerald-400 border-emerald-700/30 text-xs">
-                Upcoming & Active ({upcomingAppointments.length})
-              </Badge>
-            </div>
-
-            {upcomingAppointments.length > 0 ? (
-              <div className="space-y-4">
-                {upcomingAppointments.map((appointment) => (
-                  <AppointmentCard
-                    key={appointment.id}
-                    appointment={appointment}
-                    userRole="PATIENT"
-                  />
-                ))}
-              </div>
-            ) : (
-              <Card className="border-emerald-900/20 bg-muted/10 p-6 text-center text-sm text-muted-foreground">
-                No active or upcoming appointments scheduled.
-              </Card>
-            )}
-          </div>
-
-          {/* Past / Completed Section */}
-          {pastAppointments.length > 0 && (
-            <div className="space-y-3 pt-6 border-t border-emerald-900/20">
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-muted-foreground border-muted/50 text-xs">
-                  Completed Consultations ({pastAppointments.length})
-                </Badge>
-              </div>
-
-              <div className="space-y-4">
-                {pastAppointments.map((appointment) => (
-                  <AppointmentCard
-                    key={appointment.id}
-                    appointment={appointment}
-                    userRole="PATIENT"
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Cancelled Section */}
-          {cancelledAppointments.length > 0 && (
-            <div className="space-y-3 pt-6 border-t border-emerald-900/20">
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-red-400 border-red-900/30 text-xs">
-                  Cancelled Appointments ({cancelledAppointments.length})
-                </Badge>
-              </div>
-
-              <div className="space-y-4">
-                {cancelledAppointments.map((appointment) => (
-                  <AppointmentCard
-                    key={appointment.id}
-                    appointment={appointment}
-                    userRole="PATIENT"
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </TabsContent>
-
-        {/* 3. AI HEALTH ASSISTANT TAB */}
-        <TabsContent value="ai-checker" className="space-y-4">
-          <AiHealthAssistant />
-        </TabsContent>
-
-        {/* 4. DRUG VERIFICATION TAB */}
-        <TabsContent value="drug-verification" className="space-y-4">
-          <DrugVerification
-            userCredits={credits}
-            onVerificationSuccess={(newCredits) => setCredits(newCredits)}
+        {/* 2. AI LAB TEST ANALYZER TAB */}
+        <TabsContent value="lab-analyzer">
+          <LabTestAnalyzer
+            onAnalysisSaved={(newReport) => setLabReports((prev) => [newReport, ...prev])}
           />
         </TabsContent>
 
-        {/* 5. CREDITS & WALLET TAB */}
-        <TabsContent value="credits" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Balance Overview */}
-            <Card className="md:col-span-1 border-emerald-900/40 bg-muted/20">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
-                  <Coins className="h-5 w-5 text-emerald-400" />
-                  Wallet Balance
-                </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  Your credit balance for consultations & drug verifications
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="p-4 rounded-xl bg-background/80 border border-emerald-900/40 text-center">
-                  <p className="text-xs text-muted-foreground uppercase font-semibold">Available</p>
-                  <p className="text-4xl font-extrabold text-emerald-400 my-1">{credits}</p>
-                  <p className="text-xs text-muted-foreground">Consultation Credits</p>
-                </div>
+        {/* 3. HEALTH HISTORY & PRINT / PDF EXPORT TAB */}
+        <TabsContent value="health-history">
+          <PatientHealthHistory
+            patient={{ name: user.name, email: user.email, phone: user.phone }}
+            appointments={appointments}
+            labReports={labReports}
+          />
+        </TabsContent>
 
-                <div className="space-y-2 text-xs text-muted-foreground">
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-muted/20">
-                    <span>1 Video Consultation:</span>
-                    <strong className="text-white">2 Credits</strong>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-muted/20">
-                    <span>1 Drug Verification:</span>
-                    <strong className="text-white">1 Credit</strong>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-muted/20">
-                    <span>Cancellation Refund:</span>
-                    <strong className="text-emerald-400">100% (2 Credits)</strong>
-                  </div>
-                </div>
+        {/* 4. APPOINTMENTS TAB (Tabular & Cards with Refund Pending status) */}
+        <TabsContent value="appointments" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                <Calendar className="h-5 w-5 text-emerald-400" />
+                My Appointments ({appointments.length})
+              </h2>
+              <p className="text-xs text-muted-foreground">View schedule, payment verification, cancellation details, and refunds.</p>
+            </div>
 
-                <Button asChild className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium">
-                  <Link href="/pricing">
-                    <Plus className="h-4 w-4 mr-2" /> Purchase More Credits
-                  </Link>
-                </Button>
-              </CardContent>
+            <div className="flex items-center gap-2 self-start sm:self-center">
+              <div className="flex bg-muted/30 p-1 rounded-lg border border-emerald-900/30">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  className={`px-2.5 py-1 text-xs rounded-md flex items-center gap-1 font-medium ${
+                    viewMode === "table" ? "bg-emerald-600 text-white" : "text-muted-foreground"
+                  }`}
+                >
+                  <TableIcon className="h-3.5 w-3.5" /> Table
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("cards")}
+                  className={`px-2.5 py-1 text-xs rounded-md flex items-center gap-1 font-medium ${
+                    viewMode === "cards" ? "bg-emerald-600 text-white" : "text-muted-foreground"
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" /> Cards
+                </button>
+              </div>
+
+              <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs">
+                <Link href="/doctors">
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Book
+                </Link>
+              </Button>
+            </div>
+          </div>
+
+          {appointments.length === 0 ? (
+            <Card className="border-emerald-900/30 bg-muted/10 p-8 text-center">
+              <Stethoscope className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
+              <p className="text-sm font-medium text-white">No appointments found</p>
+              <p className="text-xs text-muted-foreground mt-1 mb-4">
+                Find a verified doctor, review their fee upfront, and confirm your booking.
+              </p>
+              <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                <Link href="/doctors">Find Doctors</Link>
+              </Button>
             </Card>
-
-            {/* Transactions History */}
-            <Card className="md:col-span-2 border-emerald-900/40 bg-muted/20">
-              <CardHeader>
-                <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
-                  <History className="h-5 w-5 text-emerald-400" />
-                  Transaction History
-                </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground">
-                  Record of all credit purchases, deductions, and reversals
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {user.transactions && user.transactions.length > 0 ? (
-                  <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
-                    {user.transactions.map((tx) => (
-                      <div
-                        key={tx.id}
-                        className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-muted/40 text-xs"
-                      >
-                        <div className="space-y-0.5">
-                          <p className="font-medium text-white">{tx.description || tx.type}</p>
-                          <p className="text-[10px] text-muted-foreground">
-                            {format(new Date(tx.createdAt), "MMM d, yyyy 'at' h:mm a")}
+          ) : viewMode === "table" ? (
+            <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-emerald-900/40 bg-muted/40 text-muted-foreground text-[11px] uppercase tracking-wider">
+                      <th className="py-3 px-4 font-semibold">Doctor</th>
+                      <th className="py-3 px-4 font-semibold">Date & Time</th>
+                      <th className="py-3 px-4 font-semibold">Fee</th>
+                      <th className="py-3 px-4 font-semibold">Status & Refund</th>
+                      <th className="py-3 px-4 font-semibold">Cancellation Details</th>
+                      <th className="py-3 px-4 font-semibold text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-900/20">
+                    {appointments.map((apt) => (
+                      <tr key={apt.id} className="hover:bg-muted/20 transition-colors">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <p className="font-semibold text-white">Dr. {apt.doctor?.name}</p>
+                          <p className="text-[11px] text-emerald-400">{apt.doctor?.specialty}</p>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-300">
+                          <p>{format(new Date(apt.startTime), "MMM d, yyyy")}</p>
+                          <p className="text-muted-foreground">
+                            {format(new Date(apt.startTime), "h:mm a")} - {format(new Date(apt.endTime), "h:mm a")}
                           </p>
-                        </div>
-                        <div className="text-right">
-                          <span
-                            className={`font-mono font-bold text-sm ${
-                              tx.amount > 0 ? "text-emerald-400" : "text-amber-400"
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap font-bold text-white">
+                          {formatNaira(apt.amountPaid || apt.doctor?.consultationFee || 15000)}
+                          <span className="block text-[10px] font-normal text-emerald-400">
+                            {apt.isPaid ? "Paid" : "Pending"}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] block w-fit ${
+                              apt.status === "COMPLETED"
+                                ? "text-emerald-400 border-emerald-800/40"
+                                : apt.status === "CANCELED"
+                                ? "text-red-400 border-red-800/40"
+                                : "text-amber-400 border-amber-800/40"
                             }`}
                           >
-                            {tx.amount > 0 ? `+${tx.amount}` : tx.amount} Credits
-                          </span>
-                        </div>
-                      </div>
+                            {apt.status}
+                          </Badge>
+                          {apt.status === "CANCELED" && apt.refundStatus === "PENDING" && (
+                            <Badge className="bg-amber-600 text-white text-[10px] block w-fit">
+                              Refund Pending
+                            </Badge>
+                          )}
+                          {apt.status === "CANCELED" && apt.refundStatus === "PAID" && (
+                            <Badge className="bg-emerald-600 text-white text-[10px] block w-fit">
+                              Refund Paid
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs max-w-xs">
+                          {apt.status === "CANCELED" ? (
+                            <div className="space-y-0.5">
+                              <span className="text-red-300 font-medium block">
+                                By {apt.cancelledBy || "System"}
+                              </span>
+                              <span className="text-muted-foreground">
+                                {apt.cancellationReason || "Cancelled"}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setViewMode("cards")}
+                            className="h-7 text-xs border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40"
+                          >
+                            Details / Join
+                          </Button>
+                        </td>
+                      </tr>
                     ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-10 text-muted-foreground text-sm">
-                    No transactions recorded yet.
-                  </div>
-                )}
-              </CardContent>
+                  </tbody>
+                </table>
+              </div>
             </Card>
-          </div>
+          ) : (
+            <div className="space-y-4">
+              {appointments.map((apt) => (
+                <AppointmentCard key={apt.id} appointment={apt} userRole="PATIENT" />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* 5. AI HEALTH ASSISTANT */}
+        <TabsContent value="ai-checker">
+          <AiHealthAssistant />
+        </TabsContent>
+
+        {/* 6. DRUG VERIFICATION */}
+        <TabsContent value="drug-verification">
+          <DrugVerification />
+        </TabsContent>
+
+        {/* 7. PAYMENTS HISTORY TAB */}
+        <TabsContent value="payments" className="space-y-4">
+          <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
+                <CreditCard className="h-5 w-5 text-emerald-400" />
+                Consultation Payment History
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Record of all consultation fees and refunds processed.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              {user.transactions && user.transactions.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                        <th className="py-3 px-4 font-semibold">Date</th>
+                        <th className="py-3 px-4 font-semibold">Description</th>
+                        <th className="py-3 px-4 font-semibold">Reference</th>
+                        <th className="py-3 px-4 font-semibold text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-emerald-900/20">
+                      {user.transactions.map((tx) => (
+                        <tr key={tx.id} className="hover:bg-muted/20">
+                          <td className="py-3 px-4 whitespace-nowrap text-xs text-gray-300">
+                            {format(new Date(tx.createdAt), "MMM d, yyyy h:mm a")}
+                          </td>
+                          <td className="py-3 px-4 text-white">{tx.description || tx.type}</td>
+                          <td className="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+                            {tx.reference || "—"}
+                          </td>
+                          <td
+                            className={`py-3 px-4 whitespace-nowrap text-right font-bold ${
+                              tx.type === "APPOINTMENT_REFUND" ? "text-emerald-400" : "text-white"
+                            }`}
+                          >
+                            {tx.type === "APPOINTMENT_REFUND" ? "+" : ""}
+                            {formatNaira(Math.abs(tx.amount))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-8 text-center text-xs text-muted-foreground">
+                  No consultation payments recorded yet.
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>

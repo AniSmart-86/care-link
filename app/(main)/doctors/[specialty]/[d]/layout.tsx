@@ -5,31 +5,40 @@ import { ReactNode } from "react";
 
 type Props = {
   children: ReactNode;
-  params: { id: string };
+  params: Promise<{ specialty: string; d: string }>;
 };
 
 export async function generateMetadata({ params }: Props) {
-  const { id } = params;
-  const { doctor } = await getDoctorById(id);
-
-  if (!doctor) {
-    return { title: "Doctor not found - DocLink" };
+  const { d } = await params;
+  try {
+    const { doctor } = await getDoctorById(d);
+    if (!doctor) {
+      return { title: "Doctor not found - DocLink" };
+    }
+    return {
+      title: `Dr. ${doctor.name} - DocLink`,
+      description: `Book with Dr. ${doctor.name}, ${doctor.specialty}`,
+    };
+  } catch {
+    return { title: "Doctor Profile - DocLink" };
   }
-
-  return {
-    title: `Dr. ${doctor.name} - DocLink`,
-    description: `Book with Dr. ${doctor.name}, ${doctor.specialty}`,
-  };
 }
 
 export default async function DoctorProfileLayout({ children, params }: Props) {
-  const { id } = params;
-  const { doctor } = await getDoctorById(id);
+  const { d } = await params;
+  let doctor: any = null;
+
+  try {
+    const res = await getDoctorById(d);
+    doctor = res.doctor;
+  } catch {
+    redirect("/doctors");
+  }
 
   if (!doctor) redirect("/doctors");
 
   return (
-    <div className="container mx-auto">
+    <div className="container mx-auto px-4 pt-20 pb-12 max-w-6xl">
       <PageHeader
         title={`Dr. ${doctor.name}`}
         backLink={`/doctors/${doctor.specialty}`}

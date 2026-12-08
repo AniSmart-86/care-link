@@ -5,15 +5,21 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
-import { AlertCircle, CheckCircle2, ChevronRight, Coins, History, Loader2, Pill, Search, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  History,
+  Loader2,
+  Pill,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { DrugVerificationResult, verifyDrugByNafdac } from "@/actions/drugsverification";
 import useFetch from "@/hooks/useFetch";
-
-interface DrugVerificationProps {
-  userCredits?: number;
-  onVerificationSuccess?: (remainingCredits: number) => void;
-}
 
 const SAMPLE_DRUGS = [
   { label: "Coartem 80/480", nafdac: "06-4986", type: "Antimalarial" },
@@ -23,10 +29,7 @@ const SAMPLE_DRUGS = [
   { label: "Lonart Forte", nafdac: "04-9876", type: "Antimalarial" },
 ];
 
-export const DrugVerification: React.FC<DrugVerificationProps> = ({
-  userCredits = 0,
-  onVerificationSuccess,
-}) => {
+export const DrugVerification: React.FC = () => {
   const [nafdacNumber, setNafdacNumber] = useState("");
   const [verificationResult, setVerificationResult] = useState<DrugVerificationResult | null>(null);
   const [history, setHistory] = useState<DrugVerificationResult[]>([]);
@@ -42,25 +45,18 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
       return;
     }
 
-    if (userCredits < 1) {
-      toast.error("Insufficient credits. You need at least 1 credit to verify medication.");
-      return;
-    }
-
     try {
       const res = await runVerification(codeToVerify);
       if (res && res.success && res.data) {
         setVerificationResult(res.data);
-        setHistory((prev) => [res.data, ...prev.filter((h) => h.nafdacNumber !== res.data.nafdacNumber)].slice(0, 5));
-        
+        setHistory((prev) =>
+          [res.data, ...prev.filter((h) => h.nafdacNumber !== res.data.nafdacNumber)].slice(0, 5)
+        );
+
         if (res.data.status === "VERIFIED") {
           toast.success(`Verified: ${res.data.brandName} is genuine.`);
         } else {
           toast.error("Warning: Medication not found or failed authenticity check!");
-        }
-
-        if (onVerificationSuccess && typeof res.remainingCredits === "number") {
-          onVerificationSuccess(res.remainingCredits);
         }
       }
     } catch (err: any) {
@@ -75,7 +71,6 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Search Header Card */}
       <Card className="border-emerald-900/30 bg-muted/20 backdrop-blur-sm">
         <CardHeader className="pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -84,21 +79,16 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
                 <Pill className="h-6 w-6" />
               </div>
               <div>
-                <CardTitle className="text-xl font-bold text-white flex items-center gap-2">
+                <CardTitle className="text-lg sm:text-xl font-bold text-white flex flex-wrap items-center gap-2">
                   NAFDAC Medication Verification
-                  <Badge variant="outline" className="bg-emerald-900/30 text-emerald-400 border-emerald-700/30 text-xs">
-                    Official Registry
+                  <Badge variant="outline" className="bg-emerald-900/30 text-emerald-400 border-emerald-700/30 text-[10px]">
+                    Free Patient Tool
                   </Badge>
                 </CardTitle>
                 <CardDescription className="text-muted-foreground text-xs sm:text-sm">
-                  Verify authentic registration numbers and guard against dangerous counterfeit medications.
+                  Verify authentic registration numbers and guard against counterfeit drugs.
                 </CardDescription>
               </div>
-            </div>
-
-            <div className="flex items-center gap-2 self-start sm:self-center px-3 py-1.5 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-xs text-emerald-300">
-              <Coins className="h-4 w-4 text-emerald-400" />
-              <span>Cost: <strong>1 credit</strong> per search</span>
             </div>
           </div>
         </CardHeader>
@@ -111,7 +101,7 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
                 placeholder="Enter NAFDAC Reg. No. (e.g., 06-4986, 04-2195)"
                 value={nafdacNumber}
                 onChange={(e) => setNafdacNumber(e.target.value)}
-                className="pl-10 h-11 bg-background/80 border-emerald-900/40 focus-visible:ring-emerald-500 uppercase tracking-wide font-mono"
+                className="pl-10 h-11 bg-background/80 border-emerald-900/40 focus-visible:ring-emerald-500 uppercase tracking-wide font-mono text-sm"
               />
             </div>
 
@@ -134,7 +124,6 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
             </Button>
           </form>
 
-          {/* Quick Sample Chips */}
           <div className="pt-2">
             <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
               <Sparkles className="h-3 w-3 text-emerald-400" /> Quick verify authentic test medicines:
@@ -145,7 +134,7 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
                   key={drug.nafdac}
                   type="button"
                   onClick={() => handleSelectSample(drug.nafdac)}
-                  className="px-2.5 py-1 text-xs rounded-md bg-muted/40 hover:bg-emerald-950/60 border border-emerald-900/30 hover:border-emerald-700/50 text-gray-300 hover:text-emerald-300 transition-all flex items-center gap-1.5"
+                  className="px-2.5 py-1.5 text-xs rounded-md bg-muted/40 hover:bg-emerald-950/60 border border-emerald-900/30 hover:border-emerald-700/50 text-gray-300 hover:text-emerald-300 transition-all flex items-center gap-1.5"
                 >
                   <span className="font-medium">{drug.label}</span>
                   <span className="text-[10px] text-muted-foreground font-mono">({drug.nafdac})</span>
@@ -156,7 +145,6 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
         </CardContent>
       </Card>
 
-      {/* Verification Result Display */}
       {verificationResult && (
         <Card
           className={`border-2 transition-all shadow-xl ${
@@ -183,19 +171,19 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
                 </div>
 
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xl font-bold text-white">{verificationResult.brandName}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg sm:text-xl font-bold text-white">{verificationResult.brandName}</h3>
                     <Badge
                       className={`text-xs uppercase font-semibold ${
                         verificationResult.status === "VERIFIED"
-                          ? "bg-emerald-600 text-white hover:bg-emerald-600"
-                          : "bg-red-600 text-white hover:bg-red-600"
+                          ? "bg-emerald-600 text-white"
+                          : "bg-red-600 text-white"
                       }`}
                     >
                       {verificationResult.status}
                     </Badge>
                   </div>
-                  <p className="text-sm text-muted-foreground">{verificationResult.genericName}</p>
+                  <p className="text-xs sm:text-sm text-muted-foreground">{verificationResult.genericName}</p>
                 </div>
               </div>
 
@@ -207,7 +195,7 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
           </CardHeader>
 
           <CardContent className="pt-5 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs sm:text-sm">
               <div className="p-3 rounded-lg bg-background/50 border border-muted/30">
                 <p className="text-xs text-muted-foreground mb-1">Manufacturer</p>
                 <p className="font-medium text-white">{verificationResult.manufacturer}</p>
@@ -222,9 +210,7 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
 
               <div className="p-3 rounded-lg bg-background/50 border border-muted/30">
                 <p className="text-xs text-muted-foreground mb-1">Active Formulation</p>
-                <p className="font-medium text-white">
-                  {verificationResult.activeIngredients.join(", ")}
-                </p>
+                <p className="font-medium text-white">{verificationResult.activeIngredients.join(", ")}</p>
               </div>
             </div>
 
@@ -233,9 +219,7 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
                 <ChevronRight className="h-3.5 w-3.5 text-emerald-400" />
                 Clinical Indication:
               </p>
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                {verificationResult.indication}
-              </p>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{verificationResult.indication}</p>
             </div>
 
             {verificationResult.warning && (
@@ -254,13 +238,12 @@ export const DrugVerification: React.FC<DrugVerificationProps> = ({
         </Card>
       )}
 
-      {/* History of Verifications */}
       {history.length > 1 && (
         <Card className="border-emerald-900/20 bg-muted/10">
           <CardHeader className="py-3 px-4">
             <CardTitle className="text-sm font-semibold text-gray-300 flex items-center gap-2">
               <History className="h-4 w-4 text-emerald-400" />
-              Recent Verifications in this Session
+              Recent Verifications
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-3 space-y-2">

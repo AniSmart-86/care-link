@@ -1,16 +1,5 @@
-"use client"
-import { useAuth } from "@clerk/nextjs";
-import { useEffect } from "react";
-import { toast } from "sonner";
+"use client";
 
-
-export default function AuthWatcher(){
-    const {isSignedIn } = useAuth();
-
-    useEffect(()=>{
-        if(isSignedIn === false){
-            toast.warning("Kindly sign in to continue")
-        }
-    },[isSignedIn]);
-    return null;
+export default function AuthWatcher() {
+  return null;
 }

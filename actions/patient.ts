@@ -1,119 +1,189 @@
 "use server";
 
 import db from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server";
+import { getCurrentUser } from "@/lib/auth";
+import { sendEmail } from "@/lib/mail";
+import { formatNaira } from "@/lib/types";
 import { revalidatePath } from "next/cache";
-import { getString } from "@/lib/utils/form";
-
-
+import { getString, getOptionalString } from "@/lib/utils/form";
+import { format } from "date-fns";
 
 export async function getPatientAppointments() {
   try {
-    const { userId } = await auth();
-    if (!userId) throw new Error("Unauthorized");
+    const user = await getCurrentUser();
+    if (!user) throw new Error("Unauthorized");
 
-    const user = await db.user.findUnique({
-      where: { clerkUserId: userId, role: "PATIENT" },
-      select: { id: true },
-    });
-    if (!user) throw new Error("User not found");
-
-    const appointments = await db.appointment.findMany({
+    const appointments = await (db.appointment as any).findMany({
       where: { patientId: user.id },
       include: {
         doctor: {
-          select: { id: true, name: true, specialty: true, imageUrl: true, email: true },
+          select: {
+            id: true,
+            name: true,
+            specialty: true,
+            imageUrl: true,
+            email: true,
+            consultationFee: true,
+          },
         },
       },
-      orderBy: { startTime: "asc" },
+      orderBy: { startTime: "desc" },
     });
 
     return { appointments, error: null };
-  } catch (error:any) {
+  } catch (error: any) {
     return { appointments: [], error: error.message };
   }
 }
+
 export async function getDoctorAppointment(statusFilter?: "ALL" | "SCHEDULED" | "COMPLETED") {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
+  const user = await getCurrentUser();
+  if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
-  const doctor = await db.user.findUnique({
-    where: { clerkUserId: userId, role: "DOCTOR" },
-  });
-  if (!doctor) throw new Error("No doctor found");
-
-  const whereClause: any = { doctorId: doctor.id };
+  const whereClause: any = { doctorId: user.id };
   if (statusFilter && statusFilter !== "ALL") {
     whereClause.status = statusFilter;
   }
 
-  const appointments = await db.appointment.findMany({
+  const appointments = await (db.appointment as any).findMany({
     where: whereClause,
-    include: { patient: true },
-    orderBy: { startTime: "asc" },
+    include: {
+      patient: {
+        select: { id: true, name: true, email: true, phone: true, imageUrl: true },
+      },
+    },
+    orderBy: { startTime: "desc" },
   });
 
   return { appointments };
 }
 
 export async function cancelAppointment(formData: FormData) {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
-
-  const actor = await db.user.findUnique({ where: { clerkUserId: userId } });
-  if (!actor) throw new Error("User not found");
+  const user = await getCurrentUser();
+  if (!user) throw new Error("Unauthorized");
 
   const appointmentId = getString(formData, "appointmentId");
+  const cancellationReason =
+    getOptionalString(formData, "cancellationReason") ||
+    (user.role === "DOCTOR"
+      ? "Doctor is unavailable for the scheduled slot."
+      : "Cancelled by patient.");
 
-  const appointment = await db.appointment.findUnique({
+  const appointment = await (db.appointment as any).findUnique({
     where: { id: appointmentId },
     include: { patient: true, doctor: true },
   });
   if (!appointment) throw new Error("Appointment not found");
 
-  if (appointment.doctorId !== actor.id && appointment.patientId !== actor.id) {
+  if (appointment.doctorId !== user.id && appointment.patientId !== user.id && user.role !== "ADMIN") {
     throw new Error("You are not authorized to cancel this appointment");
   }
 
-  await db.$transaction(async (tx) => {
+  const isPaid = Boolean(appointment.isPaid);
+  const amountPaid = Number(appointment.amountPaid || appointment.doctor?.consultationFee || 0);
+  const shouldRefundPending = isPaid && amountPaid > 0;
+
+  await db.$transaction(async (tx: any) => {
     await tx.appointment.update({
       where: { id: appointmentId },
-      data: { status: "CANCELED" },
+      data: {
+        status: "CANCELED",
+        cancelledBy: user.role,
+        cancellationReason,
+        cancelledAt: new Date(),
+        refundStatus: shouldRefundPending ? "PENDING" : "NONE",
+      },
     });
 
-    // Reverse the earlier 2-credit transfer
-    await tx.creditTransaction.createMany({
-      data: [
-        { userId: appointment.patientId, amount: 2, type: "APPOINTMENT_DEDUCTION", description: "Refund (cancelled appointment)" },
-        { userId: appointment.doctorId, amount: -2, type: "APPOINTMENT_DEDUCTION", description: "Reversal (cancelled appointment)" },
-      ],
-    });
+    // Reverse earnings from doctor if paid and appointment cancelled
+    if (shouldRefundPending) {
+      const doctorRecord = await tx.user.findUnique({
+        where: { id: appointment.doctorId },
+        select: { availableBalance: true, totalEarnings: true },
+      });
 
-    await tx.user.update({ where: { id: appointment.patientId }, data: { creadits: { increment: 2 } } });
-    await tx.user.update({ where: { id: appointment.doctorId }, data: { creadits: { decrement: 2 } } });
+      const currentAvail = Number(doctorRecord?.availableBalance || 0);
+      const currentTotal = Number(doctorRecord?.totalEarnings || 0);
+      const deductAvail = Math.min(currentAvail, amountPaid);
+      const deductTotal = Math.min(currentTotal, amountPaid);
+
+      await tx.user.update({
+        where: { id: appointment.doctorId },
+        data: {
+          availableBalance: { decrement: deductAvail },
+          totalEarnings: { decrement: deductTotal },
+        },
+      });
+
+      if (tx.financialTransaction) {
+        await tx.financialTransaction.create({
+          data: {
+            userId: appointment.doctorId,
+            amount: -amountPaid,
+            type: "APPOINTMENT_REFUND",
+            reference: appointment.paymentReference || appointment.id,
+            description: `Consultation cancelled (${user.role}) — Refund Pending to ${
+              appointment.patient?.name || "Patient"
+            }`,
+          },
+        });
+      }
+    }
   });
 
-  revalidatePath(actor.role === "DOCTOR" ? "/doctor" : "/patient");
+  // Dispatch Email notification on doctor cancellation
+  const dateStr = format(new Date(appointment.startTime), "MMM d, yyyy 'at' h:mm a");
+  if (appointment.patient?.email) {
+    await sendEmail({
+      to: appointment.patient.email,
+      subject: `Appointment Cancelled — ${shouldRefundPending ? "Refund Pending" : "Notice"}`,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 10px;">
+          <h2 style="color: #059669;">DocLink Healthcare</h2>
+          <h3>Consultation Cancellation Notice</h3>
+          <p>Hello <strong>${appointment.patient.name || "Patient"}</strong>,</p>
+          <p>Your scheduled consultation with <strong>Dr. ${appointment.doctor?.name}</strong> on <strong>${dateStr}</strong> has been cancelled by ${
+        user.role === "DOCTOR" ? "the Doctor" : user.role
+      }.</p>
+          <div style="background-color: #fef3c7; padding: 14px; border-radius: 8px; border: 1px solid #fcd34d; margin: 16px 0;">
+            <p style="margin: 4px 0;"><strong>Reason:</strong> ${cancellationReason}</p>
+            ${
+              shouldRefundPending
+                ? `<p style="margin: 4px 0;"><strong>Refund Status:</strong> PENDING (${formatNaira(
+                    amountPaid
+                  )} will be processed by our support team)</p>`
+                : ""
+            }
+          </div>
+          <p style="font-size: 12px; color: #64748b;">You can view the live status of your refund inside your Patient Portal.</p>
+        </div>
+      `,
+    });
+  }
+
+  revalidatePath("/doctor");
+  revalidatePath("/patient");
+  revalidatePath("/admin");
   revalidatePath("/appointments");
-  return { success: true };
+  return { success: true, refundStatus: shouldRefundPending ? "PENDING" : "NONE" };
 }
 
 export async function addAppointmentNotes(formData: FormData) {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
-
-  const doctor = await db.user.findUnique({ where: { clerkUserId: userId, role: "DOCTOR" } });
-  if (!doctor) throw new Error("No doctor found");
+  const user = await getCurrentUser();
+  if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
   const appointmentId = getString(formData, "appointmentId");
   const notes = getString(formData, "notes");
 
-  const appointment = await db.appointment.findUnique({
-    where: { id: appointmentId, doctorId: doctor.id },
+  const appointment = await (db.appointment as any).findUnique({
+    where: { id: appointmentId, doctorId: user.id },
   });
   if (!appointment) throw new Error("No appointment found");
 
-  const updated = await db.appointment.update({ where: { id: appointmentId }, data: { notes } });
+  const updated = await (db.appointment as any).update({
+    where: { id: appointmentId },
+    data: { notes },
+  });
 
   revalidatePath("/doctor");
   revalidatePath("/patient");
@@ -121,16 +191,13 @@ export async function addAppointmentNotes(formData: FormData) {
 }
 
 export async function markAppointmentCompleted(formData: FormData) {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
-
-  const doctor = await db.user.findUnique({ where: { clerkUserId: userId, role: "DOCTOR" } });
-  if (!doctor) throw new Error("No doctor found");
+  const user = await getCurrentUser();
+  if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
   const appointmentId = getString(formData, "appointmentId");
 
-  const appointment = await db.appointment.findUnique({
-    where: { id: appointmentId, doctorId: doctor.id },
+  const appointment = await (db.appointment as any).findUnique({
+    where: { id: appointmentId, doctorId: user.id },
     include: { patient: true },
   });
   if (!appointment) throw new Error("No appointment found");
@@ -143,7 +210,7 @@ export async function markAppointmentCompleted(formData: FormData) {
   const end = new Date(appointment.endTime);
   if (now < end) throw new Error("Cannot mark appointment as completed before the scheduled end time");
 
-  const updated = await db.appointment.update({
+  const updated = await (db.appointment as any).update({
     where: { id: appointmentId },
     data: { status: "COMPLETED" },
   });

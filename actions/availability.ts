@@ -1,18 +1,13 @@
 "use server";
 
 import db from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server";
+import { getCurrentUser } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import { getString, getDate } from "@/lib/utils/form";
+import { getDate } from "@/lib/utils/form";
 
 export async function setAvailabilitySlots(formData: FormData) {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
-
-  const doctor = await db.user.findUnique({
-    where: { clerkUserId: userId, role: "DOCTOR" },
-  });
-  if (!doctor) throw new Error("Doctor not found");
+  const user = await getCurrentUser();
+  if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
   const startTime = getDate(formData, "startTime");
   const endTime = getDate(formData, "endTime");
@@ -20,17 +15,17 @@ export async function setAvailabilitySlots(formData: FormData) {
   if (startTime >= endTime) throw new Error("Start time must be before end time");
 
   // Remove previous unbooked slots
-  const existing = await db.availability.findMany({
-    where: { doctorId: doctor.id },
+  const existing = await (db.availability as any).findMany({
+    where: { doctorId: user.id },
     include: { appointment: true },
   });
-  const deletable = existing.filter((s) => !s.appointment?.length);
+  const deletable = existing.filter((s: any) => !s.appointment?.length);
   if (deletable.length) {
-    await db.availability.deleteMany({ where: { id: { in: deletable.map((s) => s.id) } } });
+    await (db.availability as any).deleteMany({ where: { id: { in: deletable.map((s: any) => s.id) } } });
   }
 
-  const slot = await db.availability.create({
-    data: { doctorId: doctor.id, startTime, endTime, status: "AVAILABLE" },
+  const slot = await (db.availability as any).create({
+    data: { doctorId: user.id, startTime, endTime, status: "AVAILABLE" },
   });
 
   revalidatePath("/doctor");
@@ -38,16 +33,11 @@ export async function setAvailabilitySlots(formData: FormData) {
 }
 
 export async function getDoctorsAvailability() {
-  const { userId } = await auth();
-  if (!userId) throw new Error("Unauthorized");
+  const user = await getCurrentUser();
+  if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
-  const doctor = await db.user.findUnique({
-    where: { clerkUserId: userId, role: "DOCTOR" },
-  });
-  if (!doctor) throw new Error("Doctor not found");
-
-  const slots = await db.availability.findMany({
-    where: { doctorId: doctor.id },
+  const slots = await (db.availability as any).findMany({
+    where: { doctorId: user.id },
     orderBy: { startTime: "asc" },
   });
 

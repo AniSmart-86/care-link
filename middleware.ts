@@ -1,39 +1,80 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
+const SESSION_COOKIE_NAME = "doclink_session";
+const SESSION_SECRET = process.env.SESSION_SECRET || "doclink-telehealth-session-jwt-secret-2026";
 
-const ProtectedRoutes = createRouteMatcher( [ 
-  "/doctors(.*)",
-  "/doctor(.*)",
-  "/appointments(.*)",
-  "/onboarding(.*)",
-  "/admin(.*)",
-  "/video-call(.*)",
-]);
+async function verifyEdgeToken(token: string, secret: string) {
+  try {
+    if (!token || !token.includes(".")) return null;
+    const [dataB64, signatureB64] = token.split(".");
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
 
+    // Decode base64url to binary Uint8Array
+    const binStr = atob(signatureB64.replace(/-/g, "+").replace(/_/g, "/"));
+    const sigBuf = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) {
+      sigBuf[i] = binStr.charCodeAt(i);
+    }
 
+    const isValid = await crypto.subtle.verify("HMAC", key, sigBuf, encoder.encode(dataB64));
+    if (!isValid) return null;
 
+    const jsonStr = atob(dataB64.replace(/-/g, "+").replace(/_/g, "/"));
+    const decoded = JSON.parse(jsonStr);
 
-export default clerkMiddleware(async(auth,req)=>{
-  const { userId } = await auth();
-  if (!userId && req.nextUrl.pathname.startsWith("/api")) {
-    return new Response("Unauthorized", { status: 401 });
+    if (decoded.exp && decoded.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+const protectedPaths = ["/patient", "/doctor", "/admin", "/video-call", "/onboarding"];
+const authPaths = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
+
+export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const user = token ? await verifyEdgeToken(token, SESSION_SECRET) : null;
+
+  // 1. If user is logged in and visits auth pages, redirect to respective dashboard
+  if (user && authPaths.some((p) => pathname.startsWith(p))) {
+    const target = user.role === "ADMIN" ? "/admin" : user.role === "DOCTOR" ? "/doctor" : "/patient";
+    return NextResponse.redirect(new URL(target, req.url));
   }
 
-  if (!userId && ProtectedRoutes(req)) {
-    const { redirectToSignIn } = await auth();
+  // 2. If user is not logged in and visits protected route, redirect to sign-in
+  if (!user && protectedPaths.some((p) => pathname.startsWith(p))) {
+    const signInUrl = new URL("/sign-in", req.url);
+    signInUrl.searchParams.set("returnUrl", pathname);
+    return NextResponse.redirect(signInUrl);
+  }
 
-    return redirectToSignIn();
-    
+  // 3. Admin protection
+  if (pathname.startsWith("/admin") && user?.role !== "ADMIN") {
+    return NextResponse.redirect(new URL("/patient", req.url));
+  }
+
+  // 4. Doctor protection
+  if (pathname.startsWith("/doctor") && user?.role !== "DOCTOR" && user?.role !== "ADMIN") {
+    return NextResponse.redirect(new URL("/patient", req.url));
+  }
+
+  return NextResponse.next();
 }
-return NextResponse.next();
-});
 
 export const config = {
   matcher: [
-    // Skip Next.js internals and all static files, unless found in search params
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
-    // Always run for API routes
-    '/(api|trpc)(.*)',
+    "/((?!_next/static|_next/image|favicon.ico|favicon.svg|logo.*\\.svg|sitemap.xml|robots.txt|site.webmanifest|assets|.*\\.(?:png|jpg|jpeg|svg|webp|ico)|api/paystack/webhook).*)",
   ],
 };

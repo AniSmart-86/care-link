@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <rect x="2" y="2" width="44" height="44" rx="12" fill="#0B1310" stroke="#10B981" stroke-opacity="0.35" stroke-width="1.5"/>
+  <!-- Bold NL monogram -->
+  <path d="M10.5 31V17H14L20 25.8V17H23.3V31H19.9L13.8 22V31H10.5Z" fill="#FFFFFF"/>
+  <path d="M21.2 17H24.6V28H30.2V31H21.2V17Z" fill="#FFFFFF"/>
+  <!-- Green ECG Heartbeat Pulse -->
+  <path d="M23.5 23.5H27.8L29.8 18L32.8 28.5L35 23.5H39.5" stroke="#10B981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

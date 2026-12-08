@@ -25,7 +25,7 @@ import { recommendSpecialtyAI, SymptomAnalysisResult } from "@/actions/symptom-c
 
 interface ChatMessage {
   id: string;
-  sender: "user" | "ai";
+  sender: "user" | "ndulinka-ai";
   text: string;
   timestamp: string;
   analysis?: SymptomAnalysisResult;
@@ -44,8 +44,8 @@ export const AiHealthAssistant: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "welcome-1",
-      sender: "ai",
-      text: "Hello! I am DocLink's AI Clinical Health Assistant. Describe your symptoms or how you are feeling in plain words. I'll help assess potential conditions and recommend the best medical specialist for you.",
+      sender: "ndulinka-ai",
+      text: "Hello! I am NduLink's AI Clinical Health Assistant. Describe your symptoms or how you are feeling in plain words. I'll help assess potential conditions and recommend the best medical specialist for you.",
       timestamp: "Just now",
     },
   ]);
@@ -82,7 +82,7 @@ export const AiHealthAssistant: React.FC = () => {
       if (response && response.success && response.data) {
         const aiMessage: ChatMessage = {
           id: "ai-" + Date.now(),
-          sender: "ai",
+          sender: "ndulinka-ai",
           text: response.message,
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           analysis: response.data,
@@ -91,7 +91,7 @@ export const AiHealthAssistant: React.FC = () => {
       } else {
         const fallbackMessage: ChatMessage = {
           id: "ai-" + Date.now(),
-          sender: "ai",
+          sender: "ndulinka-ai",
           text: response?.message || "I had trouble analyzing those symptoms. Please try describing them in a slightly different way or visit our Find Doctors page.",
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         };
@@ -113,7 +113,7 @@ export const AiHealthAssistant: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <Card className="border-emerald-900/30 bg-muted/20 backdrop-blur-sm flex flex-col h-[700px] max-h-[80vh]">
+      <Card className="border-emerald-900/30 bg-muted/20 backdrop-blur-sm flex flex-col h-175 max-h-[80vh]">
         {/* Chat Header */}
         <CardHeader className="py-4 px-6 border-b border-emerald-900/30 bg-muted/30">
           <div className="flex items-center justify-between">
@@ -126,7 +126,7 @@ export const AiHealthAssistant: React.FC = () => {
               </div>
               <div>
                 <CardTitle className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                  DocLink AI Health Assistant
+                  NduLinka AI Health Assistant
                   <Badge variant="outline" className="bg-emerald-900/40 text-emerald-400 border-emerald-700/30 text-[10px]">
                     Clinical AI
                   </Badge>
@@ -162,7 +162,7 @@ export const AiHealthAssistant: React.FC = () => {
             >
               {/* Avatar */}
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-semibold ${
                   msg.sender === "user"
                     ? "bg-emerald-600 text-white"
                     : "bg-emerald-950/80 border border-emerald-700/50 text-emerald-400"
@@ -185,7 +185,7 @@ export const AiHealthAssistant: React.FC = () => {
 
                 {/* Structured Analysis Card if AI returned analysis */}
                 {msg.analysis && (
-                  <div className="p-4 rounded-xl border border-emerald-700/40 bg-gradient-to-br from-emerald-950/40 via-muted/40 to-emerald-950/20 space-y-3.5 shadow-lg">
+                  <div className="p-4 rounded-xl border border-emerald-700/40 bg-linear-to-br from-emerald-950/40 via-muted/40 to-emerald-950/20 space-y-3.5 shadow-lg">
                     {/* Header badge */}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/30 pb-2.5">
                       <div className="flex items-center gap-2">
@@ -242,7 +242,7 @@ export const AiHealthAssistant: React.FC = () => {
                         <ul className="space-y-1">
                           {msg.analysis.recommendedActions.map((act, i) => (
                             <li key={i} className="text-xs text-gray-300 flex items-start gap-1.5">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 mt-0.5 flex-shrink-0" />
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 mt-0.5 shrink-0" />
                               <span>{act}</span>
                             </li>
                           ))}
@@ -264,9 +264,7 @@ export const AiHealthAssistant: React.FC = () => {
                         </Link>
                       </Button>
 
-                      <span className="text-[10px] text-muted-foreground italic">
-                        2 credits per consultation
-                      </span>
+                     
                     </div>
 
                     {/* Disclaimer */}
@@ -337,12 +335,12 @@ export const AiHealthAssistant: React.FC = () => {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={2}
-              className="resize-none min-h-[50px] max-h-[120px] bg-background/80 border-emerald-900/40 focus-visible:ring-emerald-500 text-sm"
+              className="resize-none min-h-12.5 max-h-30 bg-background/80 border-emerald-900/40 focus-visible:ring-emerald-500 text-sm"
             />
             <Button
               type="submit"
               disabled={loading || !input.trim()}
-              className="h-[50px] px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-md shadow-emerald-950/40 flex-shrink-0"
+              className="h-12.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-md shadow-emerald-950/40 flex-shrink-0"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

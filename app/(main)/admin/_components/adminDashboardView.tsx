@@ -4,22 +4,32 @@ import React, { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import PendingDoctors from "./pendingDoctors";
-import VerifiedDoctors from "./verifiedDoctors";
 import {
-  AlertCircle,
+  AlertTriangle,
+  Banknote,
   Calendar,
-  CheckCircle2,
+  Check,
   Clock,
-  Coins,
-  FileCheck,
-  Server,
+  Loader2,
+  RotateCcw,
   ShieldCheck,
   Stethoscope,
-  TrendingUp,
   Users,
   Video,
+  Wallet,
+  X,
 } from "lucide-react";
+import { format } from "date-fns";
+import { formatNaira } from "@/lib/types";
+import {
+  updateAppointmentRefundStatusAction,
+  updateDoctorsActiveStatus,
+  updateWithdrawalStatusAction,
+} from "@/actions/admin";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 
 interface AdminDashboardViewProps {
   stats: {
@@ -28,230 +38,658 @@ interface AdminDashboardViewProps {
     pendingDoctors: number;
     totalAppointments: number;
     completedAppointments: number;
-    platformCredits: number;
+    pendingRefundsCount?: number;
+    platformRevenue: number;
+    totalPayouts: number;
+    totalWithdrawalRequests: number;
   };
   pendingDoctors: any[];
   verifiedDoctors: any[];
+  patients: any[];
+  appointments: any[];
+  withdrawals: any[];
 }
 
 export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   stats,
   pendingDoctors,
   verifiedDoctors,
+  patients,
+  appointments,
+  withdrawals,
 }) => {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState("pending");
+  const [processingId, setProcessingId] = useState<string | null>(null);
+
+  const refundAppointments = appointments.filter(
+    (apt) => apt.status === "CANCELED" && apt.refundStatus && apt.refundStatus !== "NONE"
+  );
+
+  const handleWithdrawalUpdate = async (withdrawalId: string, status: "PAID" | "REJECTED") => {
+    if (processingId) return;
+    if (!window.confirm(`Confirm marking this withdrawal as ${status}?`)) return;
+
+    setProcessingId(withdrawalId);
+    try {
+      const formData = new FormData();
+      formData.append("withdrawalId", withdrawalId);
+      formData.append("status", status);
+      const res = await updateWithdrawalStatusAction(formData);
+      if (res.success) {
+        toast.success(`Withdrawal marked as ${status}`);
+        router.refresh();
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update withdrawal");
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleRefundStatusUpdate = async (appointmentId: string, refundStatus: "PAID" | "PENDING") => {
+    if (processingId) return;
+    if (!window.confirm(`Update patient refund status to ${refundStatus}?`)) return;
+
+    setProcessingId(appointmentId);
+    try {
+      const formData = new FormData();
+      formData.append("appointmentId", appointmentId);
+      formData.append("refundStatus", refundStatus);
+      const res = await updateAppointmentRefundStatusAction(formData);
+      if (res.success) {
+        toast.success(`Refund status updated to ${refundStatus}!`);
+        router.refresh();
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update refund status");
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleSuspendDoctor = async (doctorId: string, name: string) => {
+    if (processingId) return;
+    if (!window.confirm(`Suspend Dr. ${name}?`)) return;
+
+    setProcessingId(doctorId);
+    try {
+      const formData = new FormData();
+      formData.append("doctorId", doctorId);
+      formData.append("suspend", "true");
+      const res = await updateDoctorsActiveStatus(formData);
+      if (res.success) {
+        toast.success(`Suspended Dr. ${name}`);
+        router.refresh();
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to suspend doctor");
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   return (
-    <div className="container mx-auto px-4 max-w-7xl space-y-8">
-      {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950/80 via-muted/60 to-emerald-950/80 border border-emerald-800/40 p-6 md:p-8 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-2xl shadow-inner">
-              <ShieldCheck className="h-8 w-8" />
+    <div className="container mx-auto px-3 sm:px-4 max-w-7xl space-y-6">
+      {/* Admin Header Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950/80 via-muted/60 to-emerald-950/80 border border-emerald-800/40 p-5 sm:p-8 shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0">
+              <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-                  Platform Administration
-                </h1>
-                <Badge className="bg-emerald-600 text-white text-xs">
-                  Executive Suite
-                </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-3xl font-extrabold text-white">Platform Administration</h1>
+                <Badge className="bg-emerald-600 text-white text-[10px]">Executive Suite</Badge>
               </div>
-              <p className="text-muted-foreground text-sm mt-1">
-                Oversee clinical governance, approve practitioner applications, and monitor platform activity.
+              <p className="text-muted-foreground text-xs sm:text-sm mt-1">
+                Manage doctors, patients, bookings, 5% withdrawal payouts, and cancellation refunds.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="px-4 py-2 rounded-xl bg-background/80 border border-emerald-800/40 shadow-sm flex items-center gap-3">
-              <Coins className="h-5 w-5 text-emerald-400" />
-              <div>
-                <p className="text-[10px] text-muted-foreground uppercase font-semibold">Admin Credit Vault</p>
-                <p className="text-xl font-bold text-emerald-400">
-                  {stats.platformCredits} <span className="text-xs font-normal text-muted-foreground">Credits</span>
-                </p>
-              </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="px-4 py-2 rounded-xl bg-background/80 border border-emerald-800/40 shadow-sm">
+              <p className="text-[10px] text-muted-foreground uppercase font-semibold">5% Fee Revenue</p>
+              <p className="text-lg sm:text-xl font-bold text-emerald-400">
+                {formatNaira(stats.platformRevenue)}
+              </p>
+            </div>
+            <div className="px-4 py-2 rounded-xl bg-background/80 border border-emerald-800/40 shadow-sm">
+              <p className="text-[10px] text-muted-foreground uppercase font-semibold">Pending Refunds</p>
+              <p className="text-lg sm:text-xl font-bold text-amber-400">
+                {stats.pendingRefundsCount || 0}
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Metrics Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card className="border-emerald-900/30 bg-muted/20">
-          <CardContent className="p-5 flex items-center justify-between">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground uppercase font-semibold">Pending Approvals</p>
-              <p className="text-2xl font-bold text-amber-400 mt-1">{stats.pendingDoctors}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Awaiting credential vetting</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Pending Docs</p>
+              <p className="text-xl sm:text-2xl font-bold text-amber-400 mt-1">{stats.pendingDoctors}</p>
             </div>
-            <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-800/40 text-amber-400">
-              <Clock className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-amber-950/40 text-amber-400">
+              <Clock className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-emerald-900/30 bg-muted/20">
-          <CardContent className="p-5 flex items-center justify-between">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground uppercase font-semibold">Active Doctors</p>
-              <p className="text-2xl font-bold text-emerald-400 mt-1">{stats.verifiedDoctors}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Fully certified practitioners</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Active Docs</p>
+              <p className="text-xl sm:text-2xl font-bold text-emerald-400 mt-1">{stats.verifiedDoctors}</p>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-              <Stethoscope className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+              <Stethoscope className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-emerald-900/30 bg-muted/20">
-          <CardContent className="p-5 flex items-center justify-between">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground uppercase font-semibold">Registered Patients</p>
-              <p className="text-2xl font-bold text-white mt-1">{stats.totalPatients}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Across all medical specialties</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Patients</p>
+              <p className="text-xl sm:text-2xl font-bold text-white mt-1">{stats.totalPatients}</p>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-              <Users className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+              <Users className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card className="border-emerald-900/30 bg-muted/20">
-          <CardContent className="p-5 flex items-center justify-between">
+          <CardContent className="p-4 sm:p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs text-muted-foreground uppercase font-semibold">Total Consultations</p>
-              <p className="text-2xl font-bold text-white mt-1">{stats.totalAppointments}</p>
-              <p className="text-[11px] text-emerald-400 mt-0.5">{stats.completedAppointments} completed sessions</p>
+              <p className="text-[10px] sm:text-xs text-muted-foreground uppercase font-semibold">Consultations</p>
+              <p className="text-xl sm:text-2xl font-bold text-white mt-1">{stats.totalAppointments}</p>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-800/40 text-emerald-400">
-              <Video className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-emerald-950/60 text-emerald-400">
+              <Video className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Tabs Layout */}
+      {/* Mobile Scrollable Tab Navigation */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="bg-muted/30 border border-emerald-900/30 p-1.5 rounded-xl h-auto flex flex-wrap gap-1">
-          <TabsTrigger
-            value="pending"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Clock className="h-4 w-4" />
-            <span>Pending Verifications</span>
-            {stats.pendingDoctors > 0 && (
-              <Badge className="ml-1 bg-amber-500 text-black text-[10px] px-1.5 py-0 h-4">
-                {stats.pendingDoctors}
-              </Badge>
-            )}
-          </TabsTrigger>
+        <div className="overflow-x-auto pb-1 -mx-3 px-3 sm:mx-0 sm:px-0">
+          <TabsList className="bg-muted/30 border border-emerald-900/30 p-1.5 rounded-xl h-auto inline-flex min-w-full sm:w-auto gap-1">
+            <TabsTrigger
+              value="pending"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Clock className="h-4 w-4" />
+              <span>Approvals</span>
+              {stats.pendingDoctors > 0 && (
+                <Badge className="ml-0.5 bg-amber-500 text-black text-[10px] px-1.5 py-0 h-4">
+                  {stats.pendingDoctors}
+                </Badge>
+              )}
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="doctors"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Stethoscope className="h-4 w-4" />
-            <span>Verified Doctors</span>
-            <Badge variant="outline" className="ml-1 text-[10px] border-muted px-1.5 py-0 h-4">
-              {stats.verifiedDoctors}
-            </Badge>
-          </TabsTrigger>
+            <TabsTrigger
+              value="doctors"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Stethoscope className="h-4 w-4" />
+              <span>Doctors ({verifiedDoctors.length})</span>
+            </TabsTrigger>
 
-          <TabsTrigger
-            value="system"
-            className="flex items-center gap-2 py-2.5 px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg transition-all text-xs sm:text-sm font-medium"
-          >
-            <Server className="h-4 w-4" />
-            <span>Platform Services</span>
-          </TabsTrigger>
-        </TabsList>
+            <TabsTrigger
+              value="patients"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Users className="h-4 w-4" />
+              <span>Patients ({patients.length})</span>
+            </TabsTrigger>
 
-        <TabsContent value="pending" className="space-y-4">
+            <TabsTrigger
+              value="appointments"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Calendar className="h-4 w-4" />
+              <span>Appointments ({appointments.length})</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="refunds"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>Refunds</span>
+              {(stats.pendingRefundsCount || 0) > 0 && (
+                <Badge className="ml-0.5 bg-amber-500 text-black text-[10px] px-1.5 py-0 h-4">
+                  {stats.pendingRefundsCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="withdrawals"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Wallet className="h-4 w-4" />
+              <span>Withdrawals ({withdrawals.length})</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* 1. PENDING DOCTORS */}
+        <TabsContent value="pending">
           <PendingDoctors doctors={pendingDoctors} />
         </TabsContent>
 
-        <TabsContent value="doctors" className="space-y-4">
-          <VerifiedDoctors doctors={verifiedDoctors} />
+        {/* 2. DOCTORS TABULAR VIEW */}
+        <TabsContent value="doctors">
+          <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold text-white">Verified Doctors Directory</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Overview of certified practitioners, consultation fees, and gross earnings.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                      <th className="py-3 px-4 font-semibold">Doctor</th>
+                      <th className="py-3 px-4 font-semibold">Specialty & Exp.</th>
+                      <th className="py-3 px-4 font-semibold">Set Fee</th>
+                      <th className="py-3 px-4 font-semibold">Gross Earnings</th>
+                      <th className="py-3 px-4 font-semibold">Bookings</th>
+                      <th className="py-3 px-4 font-semibold text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-900/20">
+                    {verifiedDoctors.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-muted-foreground">
+                          No verified doctors yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      verifiedDoctors.map((doc) => (
+                        <tr key={doc.id} className="hover:bg-muted/20">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="font-semibold text-white">Dr. {doc.name}</p>
+                            <p className="text-[11px] text-muted-foreground">{doc.email}</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="text-emerald-400 font-medium">{doc.specialty}</p>
+                            <p className="text-[11px] text-muted-foreground">{doc.experience} yrs</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-bold text-white">
+                            {formatNaira(doc.consultationFee ?? 15000)}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-bold text-emerald-400">
+                            {formatNaira(doc.totalEarnings ?? 0)}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-gray-300">
+                            {doc.doctorAppointments?.length || 0}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={processingId === doc.id}
+                              onClick={() => handleSuspendDoctor(doc.id, doc.name)}
+                              className="h-7 text-xs border-red-900/40 text-red-400 hover:bg-red-950/30"
+                            >
+                              Suspend
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
-        <TabsContent value="system" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="border-emerald-900/30 bg-muted/20">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base font-bold text-white flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-                  Telehealth Video Router
-                </CardTitle>
-                <CardDescription className="text-xs">Vonage OpenTok RTC Video Infrastructure</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs text-muted-foreground">
-                <div className="flex justify-between py-1 border-b border-muted/30">
-                  <span>Routing Mode:</span>
-                  <strong className="text-white">ROUTED (Media Gateway)</strong>
-                </div>
-                <div className="flex justify-between py-1 border-b border-muted/30">
-                  <span>Encryption:</span>
-                  <strong className="text-emerald-400">DTLS / SRTP End-to-End</strong>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span>Status:</span>
-                  <strong className="text-emerald-400">Operational</strong>
-                </div>
-              </CardContent>
-            </Card>
+        {/* 3. PATIENTS TABULAR VIEW */}
+        <TabsContent value="patients">
+          <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold text-white">Registered Patients</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Tabular registry of patients and their booking activity.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                      <th className="py-3 px-4 font-semibold">Patient Name</th>
+                      <th className="py-3 px-4 font-semibold">Contact Email</th>
+                      <th className="py-3 px-4 font-semibold">Phone</th>
+                      <th className="py-3 px-4 font-semibold">Bookings</th>
+                      <th className="py-3 px-4 font-semibold">Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-900/20">
+                    {patients.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-muted-foreground">
+                          No patients registered yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      patients.map((p) => (
+                        <tr key={p.id} className="hover:bg-muted/20">
+                          <td className="py-3.5 px-4 whitespace-nowrap font-semibold text-white">
+                            {p.name || "Unnamed Patient"}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-gray-300">{p.email}</td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-muted-foreground">
+                            {p.phone || "—"}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-emerald-400 font-bold">
+                            {p.patientAppointments?.length || 0}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-xs text-muted-foreground">
+                            {format(new Date(p.createdAt), "MMM d, yyyy")}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-            <Card className="border-emerald-900/30 bg-muted/20">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base font-bold text-white flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-                  NAFDAC Medication Verification
-                </CardTitle>
-                <CardDescription className="text-xs">Regulatory EMDEX & National Drug Registry</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs text-muted-foreground">
-                <div className="flex justify-between py-1 border-b border-muted/30">
-                  <span>Query Fee:</span>
-                  <strong className="text-white">1 Credit per verification</strong>
-                </div>
-                <div className="flex justify-between py-1 border-b border-muted/30">
-                  <span>Admin Fee Share:</span>
-                  <strong className="text-emerald-400">100% (+1 to Admin Vault)</strong>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span>Status:</span>
-                  <strong className="text-emerald-400">Operational</strong>
-                </div>
-              </CardContent>
-            </Card>
+        {/* 4. APPOINTMENTS TABULAR VIEW */}
+        <TabsContent value="appointments">
+          <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold text-white">All Appointments & Payments</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Real-time log of consultation bookings, cancellations, and refund tracking.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                      <th className="py-3 px-4 font-semibold">Patient</th>
+                      <th className="py-3 px-4 font-semibold">Doctor</th>
+                      <th className="py-3 px-4 font-semibold">Scheduled Time</th>
+                      <th className="py-3 px-4 font-semibold">Amount</th>
+                      <th className="py-3 px-4 font-semibold">Status & Refund</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-900/20">
+                    {appointments.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-muted-foreground">
+                          No appointments recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      appointments.map((apt) => (
+                        <tr key={apt.id} className="hover:bg-muted/20">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="font-semibold text-white">{apt.patient?.name}</p>
+                            <p className="text-[11px] text-muted-foreground">{apt.patient?.email}</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="font-semibold text-emerald-400">Dr. {apt.doctor?.name}</p>
+                            <p className="text-[11px] text-muted-foreground">{apt.doctor?.specialty}</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-300">
+                            {format(new Date(apt.startTime), "MMM d, yyyy h:mm a")}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-bold text-white">
+                            {formatNaira(apt.amountPaid || apt.doctor?.consultationFee || 0)}
+                            <span className="block text-[10px] font-normal text-emerald-400">
+                              {apt.isPaid ? "Paid" : "Unpaid"}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
+                            <Badge variant="outline" className="text-[10px] block w-fit">
+                              {apt.status}
+                            </Badge>
+                            {apt.refundStatus && apt.refundStatus !== "NONE" && (
+                              <Badge
+                                className={`text-[10px] block w-fit ${
+                                  apt.refundStatus === "PAID" ? "bg-emerald-600 text-white" : "bg-amber-600 text-white"
+                                }`}
+                              >
+                                Refund {apt.refundStatus}
+                              </Badge>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-            <Card className="border-emerald-900/30 bg-muted/20">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base font-bold text-white flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-                  AI Clinical Assistant Engine
-                </CardTitle>
-                <CardDescription className="text-xs">Groq LLaMA3-70B Medical Triage Model</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs text-muted-foreground">
-                <div className="flex justify-between py-1 border-b border-muted/30">
-                  <span>Latency:</span>
-                  <strong className="text-white">&lt; 350ms</strong>
-                </div>
-                <div className="flex justify-between py-1 border-b border-muted/30">
-                  <span>Specialty Matching:</span>
-                  <strong className="text-emerald-400">Active (12 Specialties)</strong>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span>Status:</span>
-                  <strong className="text-emerald-400">Operational</strong>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+        {/* 5. CANCELLATION REFUNDS TABULAR VIEW */}
+        <TabsContent value="refunds">
+          <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-400" />
+                Cancelled Consultation Refunds
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Review appointments cancelled by doctors or patients and update Refund Pending to Paid once settled.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                      <th className="py-3 px-4 font-semibold">Patient</th>
+                      <th className="py-3 px-4 font-semibold">Doctor</th>
+                      <th className="py-3 px-4 font-semibold">Cancellation Details</th>
+                      <th className="py-3 px-4 font-semibold">Refund Amount</th>
+                      <th className="py-3 px-4 font-semibold">Refund Status</th>
+                      <th className="py-3 px-4 font-semibold text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-900/20">
+                    {refundAppointments.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-muted-foreground">
+                          No cancelled paid appointments requiring refunds.
+                        </td>
+                      </tr>
+                    ) : (
+                      refundAppointments.map((apt) => (
+                        <tr key={apt.id} className="hover:bg-muted/20">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="font-semibold text-white">{apt.patient?.name}</p>
+                            <p className="text-[11px] text-muted-foreground">{apt.patient?.email}</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="font-semibold text-emerald-400">Dr. {apt.doctor?.name}</p>
+                            <p className="text-[11px] text-muted-foreground">{apt.doctor?.specialty}</p>
+                          </td>
+                          <td className="py-3.5 px-4 text-xs max-w-xs">
+                            <p className="font-semibold text-red-300">
+                              Cancelled by {apt.cancelledBy || "Doctor"}
+                            </p>
+                            <p className="text-muted-foreground">
+                              {apt.cancellationReason || "Schedule unavailable"}
+                            </p>
+                            {apt.cancelledAt && (
+                              <p className="text-[10px] text-gray-400">
+                                {format(new Date(apt.cancelledAt), "MMM d, yyyy h:mm a")}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-bold text-white">
+                            {formatNaira(apt.amountPaid || 0)}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <Badge
+                              className={`text-[10px] ${
+                                apt.refundStatus === "PAID"
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-amber-600 text-white"
+                              }`}
+                            >
+                              {apt.refundStatus}
+                            </Badge>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                            {apt.refundStatus === "PENDING" ? (
+                              <Button
+                                size="sm"
+                                disabled={processingId === apt.id}
+                                onClick={() => handleRefundStatusUpdate(apt.id, "PAID")}
+                                className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                              >
+                                {processingId === apt.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    <Check className="h-3 w-3 mr-1" /> Mark Refund Paid
+                                  </>
+                                )}
+                              </Button>
+                            ) : (
+                              <span className="text-xs text-emerald-400 font-medium">Completed</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 6. WITHDRAWALS TABULAR VIEW */}
+        <TabsContent value="withdrawals">
+          <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
+                <Banknote className="h-5 w-5 text-emerald-400" />
+                Doctor Withdrawal Requests (5% Fee Model)
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                5% platform fee is retained; transfer the Net Payout (95%) to the doctor&apos;s bank.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                      <th className="py-3 px-4 font-semibold">Doctor</th>
+                      <th className="py-3 px-4 font-semibold">Bank Details</th>
+                      <th className="py-3 px-4 font-semibold">Gross Req.</th>
+                      <th className="py-3 px-4 font-semibold">5% Fee</th>
+                      <th className="py-3 px-4 font-semibold">Net Payout</th>
+                      <th className="py-3 px-4 font-semibold">Status</th>
+                      <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-emerald-900/20">
+                    {withdrawals.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                          No withdrawal requests at the moment.
+                        </td>
+                      </tr>
+                    ) : (
+                      withdrawals.map((w) => (
+                        <tr key={w.id} className="hover:bg-muted/20">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="font-semibold text-white">Dr. {w.doctor?.name}</p>
+                            <p className="text-[11px] text-muted-foreground">{w.doctor?.email}</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-xs">
+                            <p className="font-medium text-white">{w.bankName}</p>
+                            <p className="font-mono text-muted-foreground">
+                              {w.accountNumber} • {w.accountName}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-gray-300">
+                            {formatNaira(w.requestedAmount)}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-emerald-400 font-semibold">
+                            +{formatNaira(w.platformFee)}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-extrabold text-white">
+                            {formatNaira(w.netAmount)}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] ${
+                                w.status === "PAID"
+                                  ? "text-emerald-400 border-emerald-700/40"
+                                  : w.status === "REJECTED"
+                                  ? "text-red-400 border-red-700/40"
+                                  : "text-amber-400 border-amber-700/40"
+                              }`}
+                            >
+                              {w.status}
+                            </Badge>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                            {w.status === "PENDING" ? (
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  disabled={processingId === w.id}
+                                  onClick={() => handleWithdrawalUpdate(w.id, "PAID")}
+                                  className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                                >
+                                  {processingId === w.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <>
+                                      <Check className="h-3 w-3 mr-1" /> Mark Paid
+                                    </>
+                                  )}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={processingId === w.id}
+                                  onClick={() => handleWithdrawalUpdate(w.id, "REJECTED")}
+                                  className="h-7 px-2.5 text-xs border-red-900/40 text-red-400 hover:bg-red-950/30"
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">Settled</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
