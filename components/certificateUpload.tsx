@@ -83,7 +83,7 @@ export const CertificateUpload: React.FC<CertificateUploadProps> = ({
                 href={value}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-1 truncate max-w-[200px]"
+                className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-1 truncate max-w-50"
               >
                 Preview Document <ExternalLink className="h-3 w-3 shrink-0" />
               </a>

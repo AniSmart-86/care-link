@@ -340,7 +340,7 @@ export const AiHealthAssistant: React.FC = () => {
             <Button
               type="submit"
               disabled={loading || !input.trim()}
-              className="h-12.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-md shadow-emerald-950/40 flex-shrink-0"
+              className="h-12.5 px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-md shadow-emerald-950/40 shrink-0"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

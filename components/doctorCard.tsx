@@ -17,13 +17,13 @@ interface Doctor {
 }
 
 const DoctorCard = ({ doctor }: { doctor: Doctor }) => {
-  const fee = doctor.consultationFee ?? 15000;
+  const fee = doctor.consultationFee ?? 1000;
 
   return (
     <Card className="border-emerald-900/30 bg-muted/20 hover:border-emerald-700/50 hover:bg-muted/30 transition-all duration-200 flex flex-col justify-between">
       <CardContent className="p-5 space-y-4">
         <div className="flex items-start gap-3.5">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-950/80 border border-emerald-700/40 flex items-center justify-center flex-shrink-0 overflow-hidden">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-950/80 border border-emerald-700/40 flex items-center justify-center shrink-0 overflow-hidden">
             {doctor.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={doctor.imageUrl} alt={doctor.name} className="w-full h-full object-cover" />

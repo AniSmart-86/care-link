@@ -23,7 +23,7 @@ const SpecialtyPage = () => {
    
   return (
 <>    
-    <div className='flex flex-col items-center justify-center bg-gradient-to-r from-emerald-900/20 to-purple-500/30 text-center p-4 rounded-md'>
+    <div className='flex flex-col items-center justify-center bg-linear-to-r from-emerald-900/20 to-purple-500/30 text-center p-4 rounded-md'>
 <h1 className="text-3xl md:text-4xl font-bold text-white gradient-title mb-2">
   Find Your Doctor</h1>
 <p className='text-muted-foreground mb-4 text-lg'>

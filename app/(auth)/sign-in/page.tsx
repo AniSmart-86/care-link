@@ -64,7 +64,7 @@ export default function SignInPage() {
   return (
     <Card className="border-emerald-900/30 bg-muted/20 backdrop-blur-md shadow-2xl w-full">
       <CardHeader className="space-y-1 text-center pb-4">
-        <CardTitle className="text-2xl font-bold text-white">Sign In to DocLink</CardTitle>
+        <CardTitle className="text-2xl font-bold text-white">Sign In to NduLinka</CardTitle>
         <CardDescription className="text-xs sm:text-sm text-muted-foreground">
           Enter your credentials to access your healthcare portal
         </CardDescription>

@@ -109,10 +109,10 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
   return (
     <div className="container mx-auto px-3 sm:px-4 max-w-7xl space-y-6">
       {/* Welcome Banner (Mobile Optimized) */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-950/70 via-muted/50 to-emerald-950/70 border border-emerald-800/40 p-5 sm:p-8 shadow-xl no-print">
+      <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-emerald-950/70 via-muted/50 to-emerald-950/70 border border-emerald-800/40 p-5 sm:p-8 shadow-xl no-print">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-center gap-3.5 sm:gap-4">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xl flex-shrink-0">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xl shrink-0">
               {user.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -188,10 +188,10 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
 
       {/* Active Consultation Alert Banner */}
       {activeNow && (
-        <Card className="border-2 border-emerald-500 bg-gradient-to-r from-emerald-950/90 to-background shadow-2xl no-print">
+        <Card className="border-2 border-emerald-500 bg-linear-to-r from-emerald-950/90 to-background shadow-2xl no-print">
           <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-full bg-emerald-500 text-black flex-shrink-0">
+              <div className="p-2.5 rounded-full bg-emerald-500 text-black shrink-0">
                 <Video className="h-5 w-5" />
               </div>
               <div>
@@ -341,7 +341,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            <Card className="border-emerald-800/40 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30">
+            <Card className="border-emerald-800/40 bg-linear-to-br from-muted/30 via-emerald-950/20 to-muted/30">
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-800/40 text-emerald-400">
@@ -370,7 +370,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
               </CardContent>
             </Card>
 
-            <Card className="border-emerald-800/40 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30">
+            <Card className="border-emerald-800/40 bg-linear-to-br from-muted/30 via-emerald-950/20 to-muted/30">
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-800/40 text-emerald-400">
@@ -400,7 +400,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
               </CardContent>
             </Card>
 
-            <Card className="border-emerald-800/40 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30">
+            <Card className="border-emerald-800/40 bg-linear-to-br from-muted/30 via-emerald-950/20 to-muted/30">
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-800/40 text-emerald-400">

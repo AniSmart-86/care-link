@@ -110,7 +110,7 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
         />
 
         <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 flex-shrink-0" />
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
           Encrypted clinical note shared directly with your doctor upon Paystack payment confirmation.
         </p>
       </div>

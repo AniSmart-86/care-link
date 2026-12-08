@@ -704,7 +704,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({
                   // Patient's View of Notes
                   <div className="space-y-2">
                     <span className="text-xs font-semibold text-white">Doctor Consultation Notes</span>
-                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs leading-relaxed text-gray-300 min-h-[120px]">
+                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs leading-relaxed text-gray-300 min-h-30">
                       {appointmentInfo?.notes || "No clinical notes documented yet. Notes recorded by your doctor during this session will appear here."}
                     </div>
                   </div>

@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/actions/user";
 import DoctorDashboardView from "./_components/doctorDashboardView";
 
 export const metadata = {
-  title: "Doctor Dashboard - DocLink Telehealth",
+  title: "Doctor Dashboard - NduLinka Telehealth",
   description: "Consultations, fee settings, availability schedule, and payout withdrawals.",
 };
 

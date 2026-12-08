@@ -451,7 +451,7 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Enter clinical findings and prescription advice..."
-                    className="bg-background border-emerald-900/40 min-h-[90px] text-xs"
+                    className="bg-background border-emerald-900/40 min-h-22.5 text-xs"
                   />
                   <div className="flex justify-end gap-2">
                     <Button
@@ -478,7 +478,7 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
                   </div>
                 </div>
               ) : (
-                <div className="p-3 rounded-lg bg-muted/20 border border-muted/40 min-h-[60px] text-xs">
+                <div className="p-3 rounded-lg bg-muted/20 border border-muted/40 min-h-15 text-xs">
                   {appointment.notes ? (
                     <p className="text-white whitespace-pre-line">{appointment.notes}</p>
                   ) : (

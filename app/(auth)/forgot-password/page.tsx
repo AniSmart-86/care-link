@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
         </div>
         <CardTitle className="text-2xl font-bold text-white">Forgot Password</CardTitle>
         <CardDescription className="text-xs sm:text-sm text-muted-foreground">
-          Enter your registered email address and we&apos;ll send a secure reset link via Resend
+          Enter your registered email address and we&apos;ll send a secure reset link
         </CardDescription>
       </CardHeader>
 

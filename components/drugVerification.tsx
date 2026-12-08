@@ -149,8 +149,8 @@ export const DrugVerification: React.FC = () => {
         <Card
           className={`border-2 transition-all shadow-xl ${
             verificationResult.status === "VERIFIED"
-              ? "border-emerald-600/50 bg-gradient-to-br from-muted/30 via-emerald-950/20 to-muted/30"
-              : "border-red-600/50 bg-gradient-to-br from-muted/30 via-red-950/20 to-muted/30"
+              ? "border-emerald-600/50 bg-linear-to-br from-muted/30 via-emerald-950/20 to-muted/30"
+              : "border-red-600/50 bg-linear-to-br from-muted/30 via-red-950/20 to-muted/30"
           }`}
         >
           <CardHeader className="pb-3 border-b border-muted/30">
@@ -230,7 +230,7 @@ export const DrugVerification: React.FC = () => {
                     : "bg-red-950/40 border-red-800/50 text-red-300 text-xs"
                 }`}
               >
-                <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
                 <p className="leading-relaxed">{verificationResult.warning}</p>
               </div>
             )}

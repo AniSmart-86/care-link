@@ -176,7 +176,7 @@ export const PatientHealthHistory: React.FC<PatientHealthHistoryProps> = ({
       <!DOCTYPE html>
       <html>
         <head>
-          <title>DocLink Patient Health History - ${escapeHtml(patient.name || "Patient")}</title>
+          <title>NduLinka Patient Health History - ${escapeHtml(patient.name || "Patient")}</title>
           <style>
             * { box-sizing: border-box; }
             body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 32px; background: #fff; line-height: 1.5; }
@@ -208,7 +208,7 @@ export const PatientHealthHistory: React.FC<PatientHealthHistoryProps> = ({
         <body>
           <div class="doc-header">
             <div>
-              <h1 class="brand">DocLink Medical Record</h1>
+              <h1 class="brand">NduLinka Medical Record</h1>
               <div class="doc-title">Official Patient Health & Laboratory History</div>
             </div>
             <div style="text-align: right; font-size: 11px; color: #475569;">
@@ -230,7 +230,7 @@ export const PatientHealthHistory: React.FC<PatientHealthHistoryProps> = ({
           ${consultHtml}
 
           <div class="footer">
-            This document was compiled by the DocLink Patient Health Portal. Please present this record to your attending physician during clinical visits.
+            This document was compiled by the NduLinka Patient Health Portal. Please present this record to your attending physician during clinical visits.
           </div>
 
           <script>
@@ -291,21 +291,21 @@ export const PatientHealthHistory: React.FC<PatientHealthHistoryProps> = ({
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs p-3.5 rounded-xl bg-background/60 border border-emerald-900/30">
             <div className="flex items-center gap-2.5">
-              <User className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+              <User className="h-4 w-4 text-emerald-400 shrink-0" />
               <div>
                 <p className="text-muted-foreground text-[10px] uppercase">Patient Name</p>
                 <p className="font-semibold text-white">{patient.name || "Patient"}</p>
               </div>
             </div>
             <div className="flex items-center gap-2.5">
-              <FlaskConical className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+              <FlaskConical className="h-4 w-4 text-emerald-400 shrink-0" />
               <div>
                 <p className="text-muted-foreground text-[10px] uppercase">Lab Reports</p>
                 <p className="font-semibold text-white">{labReports.length} Analyzed</p>
               </div>
             </div>
             <div className="flex items-center gap-2.5">
-              <Stethoscope className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+              <Stethoscope className="h-4 w-4 text-emerald-400 shrink-0" />
               <div>
                 <p className="text-muted-foreground text-[10px] uppercase">Consultations</p>
                 <p className="font-semibold text-white">{appointments.length} Total Visits</p>
