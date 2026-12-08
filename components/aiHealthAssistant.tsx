@@ -6,7 +6,6 @@ import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
 import { Badge } from "./ui/badge";
 import {
-  AlertCircle,
   ArrowRight,
   Bot,
   Calendar,
@@ -17,7 +16,6 @@ import {
   Sparkles,
   Stethoscope,
   User,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";

@@ -1,6 +1,6 @@
 import React from "react";
 import { Card, CardContent } from "./ui/card";
-import { Banknote, Calendar, ShieldCheck, Star, User } from "lucide-react";
+import { Banknote, Calendar, ShieldCheck, User } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import Link from "next/link";

@@ -4,7 +4,7 @@ import { Button } from './ui/button'
 import { ArrowLeft } from 'lucide-react'
 
 type PageHeaderProps = {
-  icon?: React.ReactElement<any>;
+  icon?: React.ReactElement<{ className?: string }>;
     title?: string;
     backLink?: string;
     backLabel?: string;

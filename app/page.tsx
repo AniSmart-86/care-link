@@ -10,7 +10,6 @@ import {
   ChevronDown,
   FileText,
   FlaskConical,
-  Pill,
   Sparkles,
   Stethoscope,
   Video,
