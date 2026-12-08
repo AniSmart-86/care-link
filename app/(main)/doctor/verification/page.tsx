@@ -53,7 +53,7 @@ const VerificationPage = async() => {
                 <CardContent>
                         {isRejected ? (
                     <div className='bg-red-900/10 border border-red-900/20 rounded-lg p-4 mb-6 flex items-start'>
-                        <AlertCircle className='h-5 w-5 inline-block mr-2 mt-1 flex-shrink-0' />
+                        <AlertCircle className='h-5 w-5 inline-block mr-2 mt-1 shrink-0' />
                             <div className='text-muted-foreground text-left'>
                                 <p className='mb-2'>
                                     Our administrative team has reviewed your 
@@ -76,7 +76,7 @@ const VerificationPage = async() => {
                     </div>
                         ):(
                             <div className='bg-muted/30 border border-red-900/20 rounded-lg p-4 mb-6 flex items-start'>
-                            <AlertCircle className='h-5 w-5 inline-block mr-2 mt-1 flex-shrink-0' />
+                            <AlertCircle className='h-5 w-5 inline-block mr-2 mt-1 shrink-0' />
 
                             <p>
                                 Your profile is currently under review by our administrative team.
