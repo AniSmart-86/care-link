@@ -42,7 +42,7 @@ async function verifyEdgeToken(token: string, secret: string) {
 const protectedPaths = ["/patient", "/doctor", "/admin", "/video-call", "/onboarding"];
 const authPaths = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const user = token ? await verifyEdgeToken(token, SESSION_SECRET) : null;

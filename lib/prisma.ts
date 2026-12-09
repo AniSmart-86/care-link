@@ -1,14 +1,23 @@
-import { PrismaClient } from "./generated/prisma";
+ 
+import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg"; 
+import Pg from "pg";
 
+const globalForPrisma = global as unknown as {
+  prisma: PrismaClient; 
+}; 
 
+const pool = new Pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+});
 
-declare global {
-  // Allow globalThis.prisma to be of type PrismaClient or undefined
-  var prisma: PrismaClient | undefined;
-}
+const adapter = new PrismaPg(pool); 
 
-const db = globalThis.prisma || new PrismaClient();
-
-if (process.env.NODE_ENV !== 'production') globalThis.prisma = db;
-
-export default db;
+const prisma =
+  globalForPrisma.prisma ||
+  new PrismaClient({
+    adapter, 
+  }); 
+  
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma; 
+export default prisma; 
