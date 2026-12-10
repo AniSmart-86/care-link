@@ -155,6 +155,10 @@ export async function bookAppointment(formData: FormData) {
   if (!doctor) throw new Error("Doctor not found or not verified");
 
   const consultationFee = Number(doctor.consultationFee || 15000);
+  const paystackKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!paystackKey) {
+    throw new Error("Online payments are unavailable. Please try again later.");
+  }
 
   const overlapping = await db.appointment.findFirst({
     where: {
@@ -179,7 +183,7 @@ export async function bookAppointment(formData: FormData) {
       startTime,
       endTime,
       patientDescription,
-      status: "SCHEDULED",
+      status: "PENDING_PAYMENT",
       isPaid: false,
       amountPaid: consultationFee,
       paymentReference,
@@ -189,53 +193,41 @@ export async function bookAppointment(formData: FormData) {
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   const callbackUrl = `${appUrl}/payment/callback?reference=${paymentReference}`;
-  const paystackKey = process.env.PAYSTACK_SECRET_KEY;
 
-  if (paystackKey) {
-    try {
-      const response = await fetch("https://api.paystack.co/transaction/initialize", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${paystackKey}`,
-          "Content-Type": "application/json",
+  try {
+    const response = await fetch("https://api.paystack.co/transaction/initialize", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${paystackKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email: patient.email,
+        amount: Math.round(consultationFee * 100), // Paystack expects kobo
+        reference: paymentReference,
+        callback_url: callbackUrl,
+        metadata: {
+          appointmentId: appointment.id,
+          doctorId: doctor.id,
+          patientId: patient.id,
         },
-        body: JSON.stringify({
-          email: patient.email,
-          amount: Math.round(consultationFee * 100), // Paystack expects kobo
-          reference: paymentReference,
-          callback_url: callbackUrl,
-          metadata: {
-            appointmentId: appointment.id,
-            doctorId: doctor.id,
-            patientId: patient.id,
-          },
-        }),
-      });
+      }),
+    });
 
-      const data = await response.json();
-      if (response.ok && data.status && data.data?.authorization_url) {
-        return {
-          success: true,
-          appointment,
-          authorizationUrl: data.data.authorization_url,
-          reference: paymentReference,
-        };
-      }
-      throw new Error(data.message || "Failed to initialize Paystack checkout.");
-    } catch (err: unknown) {
-      console.error("Paystack Init Error:", err);
-      throw new Error(err instanceof Error ? err.message : "Unable to connect to Paystack payment gateway.");
+    const data = await response.json();
+    if (response.ok && data.status && data.data?.authorization_url) {
+      return {
+        success: true,
+        appointment,
+        authorizationUrl: data.data.authorization_url,
+        reference: paymentReference,
+      };
     }
+    throw new Error(data.message || "Failed to initialize Paystack checkout.");
+  } catch (err: unknown) {
+    console.error("Paystack Init Error:", err);
+    throw new Error(err instanceof Error ? err.message : "Unable to connect to Paystack payment gateway.");
   }
-
-  // Fallback simulation URL when PAYSTACK_SECRET_KEY is not configured in local environment
-  return {
-    success: true,
-    appointment,
-    authorizationUrl: `/payment/callback?reference=${paymentReference}&simulated=true`,
-    reference: paymentReference,
-    simulated: true,
-  };
 }
 
 export async function generateVideoSession(formData: FormData) {
@@ -251,6 +243,7 @@ export async function generateVideoSession(formData: FormData) {
   if (appointment.doctorId !== user.id && appointment.patientId !== user.id) {
     throw new Error("You are not allowed to join this call");
   }
+  if (!appointment.isPaid) throw new Error("Payment must be verified before joining this appointment");
 
   const now = new Date();
   const appointmentTime = new Date(appointment.startTime);
@@ -301,6 +294,7 @@ export async function getAppointmentDetails(appointmentId: string) {
   if (appointment.doctorId !== user.id && appointment.patientId !== user.id && user.role !== "ADMIN") {
     throw new Error("Unauthorized access to this consultation");
   }
+  if (!appointment.isPaid) throw new Error("Payment must be verified before accessing this appointment");
 
   return {
     success: true,

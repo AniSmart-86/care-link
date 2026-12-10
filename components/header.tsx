@@ -18,17 +18,9 @@ const Header = async () => {
     <header className="fixed top-0 w-full bg-background/85 backdrop-blur-md border-b border-emerald-950/40 supports-backdrop-filter:bg-background/70 z-50">
       <nav className="container mx-auto px-3 sm:px-4 h-16 flex items-center justify-between gap-2">
         {/* Brand Logo & Explore */}
-        <div className="flex items-center gap-4 sm:gap-6">
+        <div className="">
           <BrandLogo href="/" size="md" />
 
-          <Link
-            href="/doctors"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-emerald-400 font-medium transition-colors"
-          >
-            <Stethoscope className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Find Doctors</span>
-            <span className="sm:hidden">Doctors</span>
-          </Link>
         </div>
 
         {/* Right Nav Items */}

@@ -9,28 +9,31 @@ export async function POST(req: NextRequest) {
     const signature = req.headers.get("x-paystack-signature");
     const secret = process.env.PAYSTACK_SECRET_KEY;
 
-    // Verify Paystack webhook signature if PAYSTACK_SECRET_KEY is configured
-    if (secret && signature) {
-      const hash = crypto
-        .createHmac("sha512", secret)
-        .update(rawBody)
-        .digest("hex");
+    if (!secret || !signature || !/^[a-f\d]{128}$/i.test(signature)) {
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+    }
 
-      if (hash !== signature) {
-        console.warn("[Paystack Webhook] Invalid signature detected.");
-        return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
-      }
+    const hash = crypto
+      .createHmac("sha512", secret)
+      .update(rawBody)
+      .digest("hex");
+    if (!crypto.timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(signature, "hex"))) {
+      console.warn("[Paystack Webhook] Invalid signature detected.");
+      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
     const event = JSON.parse(rawBody);
 
-    if (event.event === "charge.success") {
+    if (event.event === "charge.success" && event.data?.status === "success") {
       const data = event.data;
       const reference = data?.reference;
       const amountKobo = data?.amount;
 
-      if (reference) {
-        await confirmAppointmentPayment(reference, amountKobo);
+      if (reference && data?.currency === "NGN") {
+        const result = await confirmAppointmentPayment(reference, amountKobo);
+        if (!result.success) {
+          return NextResponse.json({ error: result.message }, { status: 400 });
+        }
         revalidatePath("/patient");
         revalidatePath("/doctor");
         revalidatePath("/admin");

@@ -35,13 +35,7 @@ export default function Home() {
         <div className="container mx-auto px-4 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-center">
             <div className="space-y-6">
-              <Badge
-                variant={"outline"}
-                className="bg-emerald-900/30 border-emerald-700/30 px-4 py-1.5 text-emerald-400 text-xs sm:text-sm font-medium inline-flex items-center gap-2"
-              >
-                <FlaskConical className="w-3.5 h-3.5" />
-                AI-Powered Lab Test Analyzer & Telehealth
-              </Badge>
+          
 
               <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-tight tracking-tight">
                 Understand Your{" "}
@@ -197,7 +191,7 @@ export default function Home() {
             <Card className="border-emerald-900/30 bg-muted/20">
               <CardHeader className="pb-2">
                 <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-800/40 w-fit text-emerald-400 mb-3">
-                  <Sparkles className="h-6 w-6" />
+                  <FlaskConical className="h-6 w-6" />
                 </div>
                 <CardTitle className="text-lg font-bold text-white">2. Simple Breakdown</CardTitle>
               </CardHeader>
@@ -229,9 +223,7 @@ export default function Home() {
       <section className="py-16 md:py-20 bg-muted/20">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12 max-w-3xl mx-auto">
-            <Badge variant="outline" className="bg-emerald-900/30 border-emerald-700/30 text-emerald-400 mb-3">
-              Complete Healthcare Suite
-            </Badge>
+          
             <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold text-white mb-4">
               Everything You Need For Your Health
             </h2>

@@ -28,7 +28,7 @@ export async function getAdminPlatformStats() {
     db.user.count({ where: { role: "PATIENT" } }),
     db.user.count({ where: { role: "DOCTOR", verificationStatus: "VERIFIED" } }),
     db.user.count({ where: { role: "DOCTOR", verificationStatus: "PENDING" } }),
-    db.appointment.count(),
+    db.appointment.count({ where: { isPaid: true } }),
     db.appointment.count({ where: { status: "COMPLETED" } }),
     db.appointment.count({ where: { status: "CANCELED", refundStatus: "PENDING" } }),
     db.withdrawalRequest.findMany({

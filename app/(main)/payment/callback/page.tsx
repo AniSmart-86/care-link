@@ -13,7 +13,6 @@ import { formatNaira, type AppointmentRecord } from "@/lib/types";
 function PaymentCallbackContent() {
   const searchParams = useSearchParams();
   const reference = searchParams.get("reference") || searchParams.get("trxref") || "";
-  const isSimulated = searchParams.get("simulated") === "true";
 
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
   const [message, setMessage] = useState("");
@@ -28,7 +27,7 @@ function PaymentCallbackContent() {
       }
 
       try {
-        const res = await verifyPaystackPaymentAction(reference, isSimulated);
+        const res = await verifyPaystackPaymentAction(reference);
         if (res.success) {
           setStatus("success");
           setAppointment(res.appointment);
@@ -43,7 +42,7 @@ function PaymentCallbackContent() {
     }
 
     verify();
-  }, [reference, isSimulated]);
+  }, [reference]);
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4 py-24">
@@ -51,7 +50,7 @@ function PaymentCallbackContent() {
         {status === "loading" && (
           <CardContent className="p-10 text-center space-y-4">
             <Loader2 className="h-12 w-12 text-emerald-400 animate-spin mx-auto" />
-            <h2 className="text-xl font-bold text-white">Verifying Paystack Payment...</h2>
+            <h2 className="text-xl font-bold text-white">Verifying Payment...</h2>
             <p className="text-xs text-muted-foreground">
               Confirming transaction <code>{reference}</code> and dispatching booking confirmations.
             </p>
@@ -66,7 +65,7 @@ function PaymentCallbackContent() {
               </div>
               <CardTitle className="text-2xl font-bold text-white">Booking Confirmed!</CardTitle>
               <CardDescription className="text-xs sm:text-sm text-emerald-400 font-medium">
-                {isSimulated ? "Test Checkout Succeeded" : " Payment Verified"}
+                Payment Verified
               </CardDescription>
             </CardHeader>
 

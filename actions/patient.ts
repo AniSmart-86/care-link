@@ -15,7 +15,7 @@ export async function getPatientAppointments() {
     if (!user) throw new Error("Unauthorized");
 
     const appointments = await db.appointment.findMany({
-      where: { patientId: user.id },
+      where: { patientId: user.id, isPaid: true },
       include: {
         doctor: {
           select: {
@@ -44,7 +44,7 @@ export async function getDoctorAppointment(statusFilter?: "ALL" | "SCHEDULED" | 
   const user = await getCurrentUser();
   if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
-  const whereClause: Prisma.AppointmentWhereInput = { doctorId: user.id };
+  const whereClause: Prisma.AppointmentWhereInput = { doctorId: user.id, isPaid: true };
   if (statusFilter && statusFilter !== "ALL") {
     whereClause.status = statusFilter as $Enums.AppointmentStatus;
   }
@@ -181,6 +181,7 @@ export async function addAppointmentNotes(formData: FormData) {
     where: { id: appointmentId, doctorId: user.id },
   });
   if (!appointment) throw new Error("No appointment found");
+  if (!appointment.isPaid) throw new Error("Payment must be verified before updating this appointment");
 
   const updated = await db.appointment.update({
     where: { id: appointmentId },
@@ -203,6 +204,7 @@ export async function markAppointmentCompleted(formData: FormData) {
     include: { patient: true },
   });
   if (!appointment) throw new Error("No appointment found");
+  if (!appointment.isPaid) throw new Error("Payment must be verified before completing this appointment");
 
   if (appointment.status !== "SCHEDULED") {
     throw new Error("Only scheduled appointments can be marked as completed");

@@ -190,7 +190,7 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
                   <Badge className="bg-emerald-600 text-white text-xs">{formatNaira(fee)}</Badge>
                 </CardTitle>
                 <CardDescription className="text-xs sm:text-sm">
-                  Select a convenient time slot and proceed to secure Paystack checkout
+                  Select a convenient time slot and proceed to checkout
                 </CardDescription>
               </CardHeader>
 

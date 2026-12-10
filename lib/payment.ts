@@ -10,13 +10,13 @@ export type PaymentConfirmationResult =
 
 export async function confirmAppointmentPayment(
   reference: string,
-  paidAmountKobo?: number
+  paidAmountKobo: number
 ): Promise<PaymentConfirmationResult> {
-  if (!reference) {
-    return { success: false, message: "Missing payment reference." };
+  if (!reference || !Number.isSafeInteger(paidAmountKobo) || paidAmountKobo <= 0) {
+    return { success: false, message: "Invalid payment reference or amount." };
   }
 
-  const appointment = await db.appointment.findFirst({
+  const appointment = await db.appointment.findUnique({
     where: { paymentReference: reference },
     include: {
       patient: true,
@@ -28,25 +28,40 @@ export async function confirmAppointmentPayment(
     return { success: false, message: "Appointment not found for this payment reference." };
   }
 
+  if (Math.round(Number(appointment.amountPaid) * 100) !== paidAmountKobo) {
+    return { success: false, message: "Payment amount does not match the appointment fee." };
+  }
+
   // Idempotency guard: if already marked as paid, do not double-credit or resend
   if (appointment.isPaid) {
     return { success: true, alreadyConfirmed: true, appointment };
   }
 
-  const finalAmount =
-    paidAmountKobo && paidAmountKobo > 0
-      ? paidAmountKobo / 100
-      : appointment.amountPaid || appointment.doctor?.consultationFee || 15000;
+  if (appointment.status !== "PENDING_PAYMENT" && appointment.status !== "SCHEDULED") {
+    return { success: false, message: "This appointment is no longer awaiting payment." };
+  }
+
+  const finalAmount = paidAmountKobo / 100;
 
   // Atomic transaction: confirm payment, update doctor earnings, log transactions
   const updatedAppointment = await db.$transaction(async (tx: Prisma.TransactionClient) => {
-    const updated = await tx.appointment.update({
-      where: { id: appointment.id },
+    const confirmation = await tx.appointment.updateMany({
+      where: {
+        id: appointment.id,
+        isPaid: false,
+        status: { in: ["PENDING_PAYMENT", "SCHEDULED"] },
+      },
       data: {
         isPaid: true,
         status: "SCHEDULED",
         amountPaid: finalAmount,
       },
+    });
+
+    if (confirmation.count !== 1) return null;
+
+    const updated = await tx.appointment.findUniqueOrThrow({
+      where: { id: appointment.id },
       include: {
         patient: true,
         doctor: true,
@@ -86,6 +101,17 @@ export async function confirmAppointmentPayment(
 
     return updated;
   });
+
+  if (!updatedAppointment) {
+    const currentAppointment = await db.appointment.findUnique({
+      where: { id: appointment.id },
+      include: { patient: true, doctor: true },
+    });
+    if (currentAppointment?.isPaid) {
+      return { success: true, alreadyConfirmed: true, appointment: currentAppointment };
+    }
+    return { success: false, message: "This appointment is no longer awaiting payment." };
+  }
 
   // Dispatch Resend Email Notifications to BOTH Patient and Doctor
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";

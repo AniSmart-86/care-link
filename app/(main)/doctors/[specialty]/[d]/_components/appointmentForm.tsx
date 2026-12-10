@@ -88,7 +88,7 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
         <div className="flex items-center justify-between pt-2 border-t border-muted/40">
           <div className="flex items-center text-muted-foreground">
             <Banknote className="h-4 w-4 text-emerald-400 mr-2" />
-            <span>Consultation Fee (Paystack):</span>
+            <span>Consultation Fee:</span>
           </div>
           <span className="text-lg font-extrabold text-emerald-400">
             {formatNaira(consultationFee)}
@@ -111,7 +111,7 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
 
         <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-          Encrypted clinical note shared directly with your doctor upon Paystack payment confirmation.
+          Encrypted clinical note shared directly with your doctor upon payment confirmation.
         </p>
       </div>
 
@@ -135,12 +135,12 @@ const AppointmentForm: React.FC<AppointmentFormProps> = ({
           {loading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Initializing Paystack...
+              Initializing Payment...
             </>
           ) : (
             <>
               <CreditCard className="mr-2 h-4 w-4" />
-              Pay {formatNaira(consultationFee)} with Paystack
+              Pay {formatNaira(consultationFee)}
             </>
           )}
         </Button>

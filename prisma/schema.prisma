@@ -89,7 +89,7 @@ model Appointment {
   // Paystack payment details
   isPaid           Boolean @default(false)
   amountPaid       Float?
-  paymentReference String?
+  paymentReference String?           @unique
 
   // Cancellation & Refund tracking
   cancelledBy        String?
@@ -112,6 +112,7 @@ enum AppointmentStatus {
   SCHEDULED
   COMPLETED
   CANCELED
+  PENDING_PAYMENT
 }
 
 enum RefundStatus {
