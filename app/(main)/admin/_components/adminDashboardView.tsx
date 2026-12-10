@@ -71,6 +71,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const refundAppointments = appointments.filter(
     (apt) => apt.status === "CANCELED" && apt.refundStatus && apt.refundStatus !== "NONE"
   );
+  const pendingWithdrawalsCount = withdrawals.filter((w) => w.status === "PENDING").length;
 
   const handleWithdrawalUpdate = async (withdrawalId: string, status: "PAID" | "REJECTED") => {
     if (processingId) return;
@@ -136,7 +137,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   };
 
   return (
-    <div className="container mx-auto px-3 sm:px-4 max-w-7xl space-y-6">
+    <div className="container mx-auto px-3 sm:px-6 max-w-7xl space-y-6">
       {/* Admin Header Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-emerald-950/80 via-muted/60 to-emerald-950/80 border border-emerald-800/40 p-5 sm:p-8 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
@@ -283,6 +284,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             >
               <Wallet className="h-4 w-4" />
               <span>Withdrawals ({withdrawals.length})</span>
+              {pendingWithdrawalsCount > 0 && (
+                <Badge className="ml-0.5 bg-amber-500 text-black text-[10px] px-1.5 py-0 h-4">
+                  {pendingWithdrawalsCount}
+                </Badge>
+              )}
             </TabsTrigger>
           </TabsList>
         </div>
@@ -302,7 +308,39 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-emerald-900/20 md:hidden">
+                {verifiedDoctors.length === 0 ? (
+                  <p className="py-8 px-4 text-center text-xs text-muted-foreground">
+                    No verified doctors yet.
+                  </p>
+                ) : (
+                  verifiedDoctors.map((doc) => (
+                    <div key={doc.id} className="p-4 space-y-2 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-semibold text-white">Dr. {doc.name}</p>
+                          <p className="text-emerald-400">{doc.specialty} • {doc.experience} yrs</p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={processingId === doc.id}
+                          onClick={() => handleSuspendDoctor(doc.id, doc.name || "Specialist")}
+                          className="h-7 text-xs border-red-900/40 text-red-400"
+                        >
+                          Suspend
+                        </Button>
+                      </div>
+                      <div className="flex items-center justify-between text-gray-300 pt-1">
+                        <span>Fee: <strong className="text-white">{formatNaira(doc.consultationFee ?? 10000)}</strong></span>
+                        <span>Earned: <strong className="text-emerald-400">{formatNaira(doc.totalEarnings ?? 0)}</strong></span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
@@ -372,7 +410,30 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-emerald-900/20 md:hidden">
+                {patients.length === 0 ? (
+                  <p className="py-8 px-4 text-center text-xs text-muted-foreground">
+                    No patients registered yet.
+                  </p>
+                ) : (
+                  patients.map((p) => (
+                    <div key={p.id} className="p-4 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-white">{p.name || "Unnamed Patient"}</p>
+                        <Badge variant="outline" className="text-[10px] text-emerald-400 border-emerald-800/40">
+                          {p.patientAppointments?.length || 0} bookings
+                        </Badge>
+                      </div>
+                      <p className="text-gray-300">{p.email}</p>
+                      <p className="text-muted-foreground">
+                        {p.phone || "No phone"} • Joined {format(new Date(p.createdAt), "MMM d, yyyy")}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
@@ -420,13 +481,44 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <TabsContent value="appointments">
           <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
             <CardHeader>
-              <CardTitle className="text-lg font-bold text-white">All Appointments & Payments</CardTitle>
+              <CardTitle className="text-lg font-bold text-white">All Appointments &amp; Payments</CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
                 Real-time log of consultation bookings, cancellations, and refund tracking.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-emerald-900/20 md:hidden">
+                {appointments.length === 0 ? (
+                  <p className="py-8 px-4 text-center text-xs text-muted-foreground">
+                    No appointments recorded yet.
+                  </p>
+                ) : (
+                  appointments.map((apt) => (
+                    <div key={apt.id} className="p-4 space-y-2 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-semibold text-white">{apt.patient?.name}</p>
+                          <p className="text-emerald-400">Dr. {apt.doctor?.name} • {apt.doctor?.specialty}</p>
+                        </div>
+                        <Badge variant="outline" className="text-[10px]">
+                          {apt.status}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between text-gray-300">
+                        <span>{format(new Date(apt.startTime), "MMM d, yyyy h:mm a")}</span>
+                        <strong className="text-white">{formatNaira(apt.amountPaid || apt.doctor?.consultationFee || 0)}</strong>
+                      </div>
+                      {apt.refundStatus && apt.refundStatus !== "NONE" && (
+                        <Badge className={apt.refundStatus === "PAID" ? "bg-emerald-600 text-white text-[10px]" : "bg-amber-600 text-white text-[10px]"}>
+                          Refund {apt.refundStatus}
+                        </Badge>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
@@ -501,7 +593,51 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-emerald-900/20 md:hidden">
+                {refundAppointments.length === 0 ? (
+                  <p className="py-8 px-4 text-center text-xs text-muted-foreground">
+                    No cancelled paid appointments requiring refunds.
+                  </p>
+                ) : (
+                  refundAppointments.map((apt) => (
+                    <div key={apt.id} className="p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-semibold text-white">{apt.patient?.name}</p>
+                          <p className="text-emerald-400">Dr. {apt.doctor?.name}</p>
+                        </div>
+                        <Badge
+                          className={`text-[10px] ${
+                            apt.refundStatus === "PAID" ? "bg-emerald-600 text-white" : "bg-amber-600 text-white"
+                          }`}
+                        >
+                          {apt.refundStatus}
+                        </Badge>
+                      </div>
+                      <p className="text-red-300 font-medium">
+                        Cancelled by {apt.cancelledBy || "Doctor"}: {apt.cancellationReason || "Schedule unavailable"}
+                      </p>
+                      <div className="flex items-center justify-between pt-1">
+                        <strong className="text-white text-sm">{formatNaira(apt.amountPaid || 0)}</strong>
+                        {apt.refundStatus === "PENDING" ? (
+                          <Button
+                            size="sm"
+                            disabled={processingId === apt.id}
+                            onClick={() => handleRefundStatusUpdate(apt.id, "PAID")}
+                            className="h-8 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                          >
+                            {processingId === apt.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Mark Refund Paid"}
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-emerald-400 font-medium">Completed</span>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">
@@ -601,7 +737,63 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-emerald-900/20 md:hidden">
+                {withdrawals.length === 0 ? (
+                  <p className="py-8 px-4 text-center text-xs text-muted-foreground">
+                    No withdrawal requests at the moment.
+                  </p>
+                ) : (
+                  withdrawals.map((w) => (
+                    <div key={w.id} className="p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-semibold text-white">Dr. {w.doctor?.name}</p>
+                          <p className="text-muted-foreground">{w.bankName} • {w.accountNumber}</p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] ${
+                            w.status === "PAID"
+                              ? "text-emerald-400 border-emerald-700/40"
+                              : w.status === "REJECTED"
+                              ? "text-red-400 border-red-700/40"
+                              : "text-amber-400 border-amber-700/40"
+                          }`}
+                        >
+                          {w.status}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between text-gray-300">
+                        <span>Gross: {formatNaira(w.requestedAmount)} (-5%)</span>
+                        <strong className="text-emerald-400 text-sm">Net: {formatNaira(w.netAmount)}</strong>
+                      </div>
+                      {w.status === "PENDING" && (
+                        <div className="flex gap-2 pt-1">
+                          <Button
+                            size="sm"
+                            disabled={processingId === w.id}
+                            onClick={() => handleWithdrawalUpdate(w.id, "PAID")}
+                            className="flex-1 h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                          >
+                            {processingId === w.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Mark Paid"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={processingId === w.id}
+                            onClick={() => handleWithdrawalUpdate(w.id, "REJECTED")}
+                            className="h-8 px-3 text-xs border-red-900/40 text-red-400"
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-y border-emerald-900/30 bg-muted/40 text-muted-foreground text-[11px] uppercase">

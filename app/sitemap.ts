@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import db from "@/lib/prisma";
-import { SPECIALTIES } from "@/lib/specialties";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +21,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/pricing`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
       url: `${baseUrl}/sign-in`,
       lastModified: now,
       changeFrequency: "monthly",
@@ -41,16 +34,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // Specialty listing pages
-  const specialtyRoutes: MetadataRoute.Sitemap = SPECIALTIES.map((specialty) => ({
-    url: `${baseUrl}/doctors/${encodeURIComponent(specialty.name)}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
-
-  // Dynamic verified doctor profiles
+  let specialtyRoutes: MetadataRoute.Sitemap = [];
   let doctorRoutes: MetadataRoute.Sitemap = [];
+
   try {
     const verifiedDoctors = await db.user.findMany({
       where: {
@@ -64,6 +50,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         updatedAt: true,
       },
     });
+
+    const activeSpecialties = Array.from(
+      new Set(
+        verifiedDoctors
+          .map((doc) => doc.specialty?.trim())
+          .filter((spec): spec is string => Boolean(spec))
+      )
+    );
+
+    specialtyRoutes = activeSpecialties.map((specialty) => ({
+      url: `${baseUrl}/doctors/${encodeURIComponent(specialty)}`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    }));
 
     doctorRoutes = verifiedDoctors
       .filter((doc): doc is { id: string; specialty: string; updatedAt: Date } => Boolean(doc.specialty))

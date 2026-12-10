@@ -235,6 +235,8 @@ export async function updateDoctorsStatus(formData: FormData) {
   });
 
   revalidatePath("/admin");
+  revalidatePath("/doctors");
+  revalidatePath("/doctor");
   return { success: true };
 }
 
@@ -252,5 +254,7 @@ export async function updateDoctorsActiveStatus(formData: FormData) {
   });
 
   revalidatePath("/admin");
+  revalidatePath("/doctors");
+  revalidatePath("/doctor");
   return { success: true };
 }

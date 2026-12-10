@@ -485,9 +485,13 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
             {/* Doctor Consultation CTA */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-emerald-900/30">
               <Button asChild className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
-                <Link href={`/doctors/${result.recommendedSpecialty || "General Practice"}`}>
+                <Link href={result.recommendedDoctor?.detailUrl || "/doctors"}>
                   <Calendar className="h-4 w-4 mr-2" />
-                  Consult a {result.recommendedSpecialty || "Doctor"}
+                  {result.recommendedDoctor
+                    ? result.specialistAvailableInDb
+                      ? `Consult Dr. ${result.recommendedDoctor.name || result.recommendedSpecialty}`
+                      : `Consult General Physician: Dr. ${result.recommendedDoctor.name || "Doctor"}`
+                    : "Book Consultation"}
                   <ArrowRight className="h-4 w-4 ml-1.5" />
                 </Link>
               </Button>

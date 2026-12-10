@@ -11,11 +11,10 @@ import useFetch from "@/hooks/useFetch";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SPECIALTIES } from "@/lib/specialties";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { setUserRole } from "@/actions/user";
+import { getDbSpecialties } from "@/actions/doctor";
 import CertificateUpload from "@/components/certificateUpload";
 import ProfileImageUpload from "@/components/profileImageUpload";
 
@@ -30,8 +29,15 @@ const doctorFormSchema = z.object({
 
 const Onboardingpage = () => {
   const [step, setStep] = useState("choose-role");
+  const [dbSpecialties, setDbSpecialties] = useState<string[]>([]);
   const { data, fn: submitUserRole, loading } = useFetch(setUserRole);
   const router = useRouter();
+
+  useEffect(() => {
+    if (step === "doctor-form" && dbSpecialties.length === 0) {
+      getDbSpecialties().then(setDbSpecialties).catch(() => {});
+    }
+  }, [step, dbSpecialties.length]);
 
   const {
     register,
@@ -171,7 +177,7 @@ const Onboardingpage = () => {
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-gray-300">Profile Photo (Optional)</Label>
               <ProfileImageUpload
-                value={imageUrlValue}
+                value={imageUrlValue || ""}
                 onChange={(url) => setValue("imageUrl", url, { shouldValidate: true })}
               />
               {errors.imageUrl && <p className="text-red-400 text-xs">{errors.imageUrl.message}</p>}
@@ -181,18 +187,36 @@ const Onboardingpage = () => {
               <Label htmlFor="specialty" className="text-xs font-semibold text-gray-300">
                 Medical Specialty
               </Label>
-              <Select onValueChange={(value) => setValue("specialty", value)} value={specialtyValue}>
-                <SelectTrigger id="specialty" className="w-full bg-background/80 border-emerald-900/40">
-                  <SelectValue placeholder="Select your specialty" />
-                </SelectTrigger>
-                <SelectContent>
-                  {SPECIALTIES.map((specialty) => (
-                    <SelectItem key={specialty.name} value={specialty.name}>
-                      {specialty.name}
-                    </SelectItem>
+              <Input
+                id="specialty"
+                list="onboarding-db-specialties"
+                placeholder="e.g. General Physician, Cardiology, Pediatrics"
+                className="bg-background/80 border-emerald-900/40"
+                {...register("specialty")}
+              />
+              <datalist id="onboarding-db-specialties">
+                {dbSpecialties.map((specialty) => (
+                  <option key={specialty} value={specialty} />
+                ))}
+              </datalist>
+              {dbSpecialties.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {dbSpecialties.map((specialty) => (
+                    <button
+                      key={specialty}
+                      type="button"
+                      onClick={() => setValue("specialty", specialty, { shouldValidate: true })}
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] border transition-colors ${
+                        specialtyValue === specialty
+                          ? "bg-emerald-600 border-emerald-500 text-white"
+                          : "bg-muted/30 border-emerald-900/40 text-muted-foreground hover:text-white"
+                      }`}
+                    >
+                      {specialty}
+                    </button>
                   ))}
-                </SelectContent>
-              </Select>
+                </div>
+              )}
               {errors.specialty && <p className="text-red-400 text-xs">{errors.specialty.message}</p>}
             </div>
 

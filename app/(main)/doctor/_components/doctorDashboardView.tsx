@@ -165,8 +165,12 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
     }
   };
 
+  const pendingWithdrawalsCount = doctor.withdrawals.filter(
+    (w) => w.status === "PENDING"
+  ).length;
+
   return (
-    <div className="container mx-auto px-3 sm:px-4 max-w-7xl pt-20 sm:pt-24 pb-16 space-y-6">
+    <div className="container mx-auto px-3 sm:px-6 max-w-7xl pt-20 sm:pt-24 pb-16 space-y-6">
       {/* Doctor Profile Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-emerald-950/70 via-muted/50 to-emerald-950/70 border border-emerald-800/40 p-5 sm:p-8 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
@@ -310,6 +314,11 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
             >
               <Calendar className="h-4 w-4" />
               <span>Consultations</span>
+              {upcomingAppointments.length > 0 && (
+                <Badge className="ml-0.5 bg-emerald-500 text-black text-[10px] px-1.5 py-0 h-4">
+                  {upcomingAppointments.length}
+                </Badge>
+              )}
             </TabsTrigger>
 
             <TabsTrigger
@@ -325,7 +334,12 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
               className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
             >
               <Wallet className="h-4 w-4" />
-              <span>Earnings & Withdrawals</span>
+              <span>Earnings &amp; Withdrawals</span>
+              {pendingWithdrawalsCount > 0 && (
+                <Badge className="ml-0.5 bg-amber-500 text-black text-[10px] px-1.5 py-0 h-4">
+                  {pendingWithdrawalsCount}
+                </Badge>
+              )}
             </TabsTrigger>
 
             <TabsTrigger
@@ -383,72 +397,139 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
               No {filter.toLowerCase()} consultations found.
             </Card>
           ) : viewMode === "table" ? (
-            <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-emerald-900/40 bg-muted/40 text-muted-foreground text-[11px] uppercase">
-                      <th className="py-3 px-4 font-semibold">Patient</th>
-                      <th className="py-3 px-4 font-semibold">Date & Time</th>
-                      <th className="py-3 px-4 font-semibold">Fee</th>
-                      <th className="py-3 px-4 font-semibold">Status & Refund</th>
-                      <th className="py-3 px-4 font-semibold">Cancellation Reason</th>
-                      <th className="py-3 px-4 font-semibold text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-900/20">
-                    {filteredAppointments.map((apt) => (
-                      <tr key={apt.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <p className="font-semibold text-white">{apt.patient?.name || "Patient"}</p>
-                          <p className="text-[11px] text-muted-foreground">{apt.patient?.email}</p>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-300">
-                          <p>{format(new Date(apt.startTime), "MMM d, yyyy")}</p>
-                          <p className="text-muted-foreground">
-                            {format(new Date(apt.startTime), "h:mm a")} - {format(new Date(apt.endTime), "h:mm a")}
-                          </p>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap font-bold text-emerald-400">
+            <>
+              {/* Mobile Responsive Cards */}
+              <div className="space-y-3 md:hidden">
+                {filteredAppointments.map((apt) => (
+                  <Card key={apt.id} className="border-emerald-900/30 bg-muted/20">
+                    <CardContent className="p-4 space-y-3 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-white text-sm">{apt.patient?.name || "Patient"}</p>
+                          <p className="text-muted-foreground">{apt.patient?.email}</p>
+                        </div>
+                        <Badge variant="outline" className="text-[10px]">
+                          {apt.status}
+                        </Badge>
+                      </div>
+
+                      <div className="flex items-center justify-between text-gray-300 pt-1 border-t border-emerald-950/50">
+                        <span>{format(new Date(apt.startTime), "MMM d, yyyy • h:mm a")}</span>
+                        <span className="font-bold text-emerald-400">
                           {formatNaira(apt.amountPaid || doctor.consultationFee)}
-                          <span className="block text-[10px] font-normal text-muted-foreground">
-                            {apt.isPaid ? "Paid" : "Pending"}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
-                          <Badge variant="outline" className="text-[10px] block w-fit">
-                            {apt.status}
-                          </Badge>
-                          {apt.status === "CANCELED" && apt.refundStatus === "PENDING" && (
-                            <Badge className="bg-amber-600 text-white text-[10px] block w-fit">
-                              Refund Pending
+                        </span>
+                      </div>
+
+                      {apt.status === "CANCELED" && (
+                        <div className="p-2 rounded-lg bg-amber-950/20 border border-amber-900/40 flex items-center justify-between">
+                          <span className="text-gray-300">{apt.cancellationReason || "Cancelled"}</span>
+                          {apt.refundStatus && apt.refundStatus !== "NONE" && (
+                            <Badge className={apt.refundStatus === "PAID" ? "bg-emerald-600 text-white text-[10px]" : "bg-amber-600 text-white text-[10px]"}>
+                              Refund {apt.refundStatus}
                             </Badge>
                           )}
-                          {apt.status === "CANCELED" && apt.refundStatus === "PAID" && (
-                            <Badge className="bg-emerald-600 text-white text-[10px] block w-fit">
-                              Refund Paid
-                            </Badge>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs max-w-xs text-gray-300">
-                          {apt.status === "CANCELED" ? apt.cancellationReason || "Cancelled" : "—"}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setViewMode("cards")}
-                            className="h-7 text-xs border-emerald-700/40 text-emerald-400"
-                          >
-                            Manage / Video
+                        </div>
+                      )}
+
+                      <div className="flex gap-2 pt-1">
+                        {apt.status === "SCHEDULED" && apt.videoSessionId && apt.videoSessionToken && (
+                          <Button asChild size="sm" className="flex-1 h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs">
+                            <Link href={`/video-call?sessionId=${apt.videoSessionId}&token=${apt.videoSessionToken}&appointmentId=${apt.id}`}>
+                              <Video className="h-3.5 w-3.5 mr-1.5" /> Join Video
+                            </Link>
                           </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setViewMode("cards")}
+                          className="flex-1 h-8 text-xs border-emerald-700/40 text-emerald-400"
+                        >
+                          Manage
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
-            </Card>
+
+              {/* Desktop Table */}
+              <Card className="hidden md:block border-emerald-900/30 bg-muted/20 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-emerald-900/40 bg-muted/40 text-muted-foreground text-[11px] uppercase">
+                        <th className="py-3 px-4 font-semibold">Patient</th>
+                        <th className="py-3 px-4 font-semibold">Date &amp; Time</th>
+                        <th className="py-3 px-4 font-semibold">Fee</th>
+                        <th className="py-3 px-4 font-semibold">Status &amp; Refund</th>
+                        <th className="py-3 px-4 font-semibold">Cancellation Reason</th>
+                        <th className="py-3 px-4 font-semibold text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-emerald-900/20">
+                      {filteredAppointments.map((apt) => (
+                        <tr key={apt.id} className="hover:bg-muted/20 transition-colors">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="font-semibold text-white">{apt.patient?.name || "Patient"}</p>
+                            <p className="text-[11px] text-muted-foreground">{apt.patient?.email}</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-300">
+                            <p>{format(new Date(apt.startTime), "MMM d, yyyy")}</p>
+                            <p className="text-muted-foreground">
+                              {format(new Date(apt.startTime), "h:mm a")} - {format(new Date(apt.endTime), "h:mm a")}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-bold text-emerald-400">
+                            {formatNaira(apt.amountPaid || doctor.consultationFee)}
+                            <span className="block text-[10px] font-normal text-muted-foreground">
+                              {apt.isPaid ? "Paid" : "Pending"}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
+                            <Badge variant="outline" className="text-[10px] block w-fit">
+                              {apt.status}
+                            </Badge>
+                            {apt.status === "CANCELED" && apt.refundStatus === "PENDING" && (
+                              <Badge className="bg-amber-600 text-white text-[10px] block w-fit">
+                                Refund Pending
+                              </Badge>
+                            )}
+                            {apt.status === "CANCELED" && apt.refundStatus === "PAID" && (
+                              <Badge className="bg-emerald-600 text-white text-[10px] block w-fit">
+                                Refund Paid
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-xs max-w-xs text-gray-300">
+                            {apt.status === "CANCELED" ? apt.cancellationReason || "Cancelled" : "—"}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {apt.status === "SCHEDULED" && apt.videoSessionId && apt.videoSessionToken && (
+                                <Button asChild size="sm" className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+                                  <Link href={`/video-call?sessionId=${apt.videoSessionId}&token=${apt.videoSessionToken}&appointmentId=${apt.id}`}>
+                                    <Video className="h-3 w-3 mr-1" /> Video
+                                  </Link>
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setViewMode("cards")}
+                                className="h-7 text-xs border-emerald-700/40 text-emerald-400"
+                              >
+                                Manage
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </>
           ) : (
             <div className="space-y-4">
               {filteredAppointments.map((apt) => (

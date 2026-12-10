@@ -206,9 +206,11 @@ export const AiHealthAssistant: React.FC = () => {
                         >
                           {msg.analysis.urgency} Urgency
                         </Badge>
-                        <Badge className="bg-emerald-600 text-white text-xs font-bold">
-                          {msg.analysis.specialty}
-                        </Badge>
+                        <Link href={msg.analysis.recommendedDoctor?.detailUrl || "/doctors"}>
+                          <Badge className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition-colors">
+                            {msg.analysis.specialty} →
+                          </Badge>
+                        </Link>
                       </div>
                     </div>
 
@@ -248,21 +250,53 @@ export const AiHealthAssistant: React.FC = () => {
                       </div>
                     )}
 
+                    {/* Fallback note when specialty isn't matched in DB */}
+                    {msg.analysis.fallbackNote && (
+                      <div className="p-2.5 rounded-lg bg-amber-950/30 border border-amber-800/40 text-xs text-amber-200">
+                        {msg.analysis.fallbackNote}
+                      </div>
+                    )}
+
                     {/* Direct Booking CTA */}
-                    <div className="pt-2 border-t border-emerald-900/30 flex flex-col sm:flex-row items-center gap-2">
+                    <div className="pt-2 border-t border-emerald-900/30 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                      {msg.analysis.recommendedDoctor ? (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-md shadow-emerald-950/40"
+                        >
+                          <Link href={msg.analysis.recommendedDoctor.detailUrl}>
+                            <Calendar className="h-3.5 w-3.5 mr-2" />
+                            {msg.analysis.specialistAvailableInDb
+                              ? `Book Dr. ${msg.analysis.recommendedDoctor.name || msg.analysis.specialty}`
+                              : `Book General Physician: Dr. ${msg.analysis.recommendedDoctor.name || "Doctor"}`}
+                            <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-md shadow-emerald-950/40"
+                        >
+                          <Link href="/doctors">
+                            <Calendar className="h-3.5 w-3.5 mr-2" />
+                            Browse General Physicians &amp; Doctors
+                            <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                          </Link>
+                        </Button>
+                      )}
+
                       <Button
                         asChild
                         size="sm"
-                        className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-md shadow-emerald-950/40"
+                        variant="outline"
+                        className="w-full sm:w-auto border-emerald-800/40 text-emerald-400 hover:bg-emerald-950/40 text-xs"
                       >
-                        <Link href={`/doctors/${msg.analysis.specialty}`}>
-                          <Calendar className="h-3.5 w-3.5 mr-2" />
-                          Book a {msg.analysis.specialty} Specialist
-                          <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                        <Link href="/doctors">
+                          All Verified Doctors
                         </Link>
                       </Button>
-
-                     
                     </div>
 
                     {/* Disclaimer */}

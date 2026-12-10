@@ -92,12 +92,12 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
                   className="bg-emerald-900/30 border-emerald-700/40 text-emerald-400 mb-3 flex items-center gap-1"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  {doctor.specialty}
+                  {doctor.specialty || "General Physician"}
                 </Badge>
 
                 <div className="flex items-center justify-center mb-4 text-xs sm:text-sm text-muted-foreground">
                   <Medal className="h-4 w-4 text-emerald-400 mr-1.5" />
-                  <span>{doctor.experience} years experience</span>
+                  <span>{doctor.experience ?? 0} years experience</span>
                 </div>
 
                 {/* Consultation Fee Card */}

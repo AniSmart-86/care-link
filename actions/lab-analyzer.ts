@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import OpenAI from "openai";
 import Groq from "groq-sdk";
 import { revalidatePath } from "next/cache";
+import { findBestDoctorOrGeneralPhysician, type DirectoryDoctor } from "@/actions/doctor";
 
 export interface LabMarker {
   name: string;
@@ -25,6 +26,8 @@ export interface LabAnalysisResult {
   healthTips: string[];
   disclaimer: string;
   createdAt?: string;
+  specialistAvailableInDb?: boolean;
+  recommendedDoctor?: (DirectoryDoctor & { detailUrl: string }) | null;
 }
 
 const SYSTEM_LAB_PROMPT = `You are a compassionate, patient-friendly clinical laboratory interpreter for NduLinka Telehealth.
@@ -409,6 +412,10 @@ export async function analyzeLabTestAction(formData: FormData) {
       console.warn("LabReport persistence skipped (run prisma db push to enable):", dbErr);
     }
 
+    const resolution = await findBestDoctorOrGeneralPhysician(
+      analysis.recommendedSpecialty || "General Practice"
+    );
+
     revalidatePath("/patient");
 
     return {
@@ -417,6 +424,8 @@ export async function analyzeLabTestAction(formData: FormData) {
         ...analysis,
         id: savedId,
         createdAt: new Date().toISOString(),
+        specialistAvailableInDb: resolution.matched,
+        recommendedDoctor: resolution.primaryDoctor,
       },
     };
   } catch (error: unknown) {

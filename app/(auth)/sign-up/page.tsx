@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,11 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Eye, EyeOff, Loader2, Lock, Mail, Phone, Stethoscope, User, UserPlus, Banknote } from "lucide-react";
 import { toast } from "sonner";
 import { registerAction } from "@/actions/auth";
-import { SPECIALTIES } from "@/lib/specialties";
+import { getDbSpecialties } from "@/actions/doctor";
 import CertificateUpload from "@/components/certificateUpload";
 import ProfileImageUpload from "@/components/profileImageUpload";
 
@@ -27,6 +26,7 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   // Doctor specific fields
+  const [dbSpecialties, setDbSpecialties] = useState<string[]>([]);
   const [specialty, setSpecialty] = useState("");
   const [experience, setExperience] = useState("2");
   const [consultationFee, setConsultationFee] = useState("1000");
@@ -35,6 +35,12 @@ export default function SignUpPage() {
   const [description, setDescription] = useState("");
 
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (role === "DOCTOR" && dbSpecialties.length === 0) {
+      getDbSpecialties().then(setDbSpecialties).catch(() => {});
+    }
+  }, [role, dbSpecialties.length]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,20 +205,42 @@ export default function SignUpPage() {
                 <ProfileImageUpload value={imageUrl} onChange={setImageUrl} />
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs text-gray-300">Medical Specialty *</Label>
-                <Select onValueChange={setSpecialty} value={specialty}>
-                  <SelectTrigger className="h-10 bg-background/80 border-emerald-900/40 text-xs">
-                    <SelectValue placeholder="Choose specialty" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SPECIALTIES.map((s) => (
-                      <SelectItem key={s.name} value={s.name}>
-                        {s.name}
-                      </SelectItem>
+              <div className="space-y-1.5">
+                <Label htmlFor="signup-specialty" className="text-xs text-gray-300">
+                  Medical Specialty *
+                </Label>
+                <Input
+                  id="signup-specialty"
+                  required
+                  list="signup-db-specialties"
+                  placeholder="e.g. General Physician, Cardiology, Pediatrics"
+                  value={specialty}
+                  onChange={(e) => setSpecialty(e.target.value)}
+                  className="h-10 bg-background/80 border-emerald-900/40 text-xs sm:text-sm"
+                />
+                <datalist id="signup-db-specialties">
+                  {dbSpecialties.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+                {dbSpecialties.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {dbSpecialties.slice(0, 6).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setSpecialty(s)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] border transition-colors ${
+                          specialty === s
+                            ? "bg-emerald-600 border-emerald-500 text-white"
+                            : "bg-muted/30 border-emerald-900/40 text-muted-foreground hover:text-white"
+                        }`}
+                      >
+                        {s}
+                      </button>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

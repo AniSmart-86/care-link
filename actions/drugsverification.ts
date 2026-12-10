@@ -1,7 +1,6 @@
 "use server";
 
 import axios from "axios";
-import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 

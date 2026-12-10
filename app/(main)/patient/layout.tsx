@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function PatientLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-background pt-20 pb-16">
+    <div className="min-h-screen bg-background pt-20 sm:pt-24 pb-16">
       {children}
     </div>
   );

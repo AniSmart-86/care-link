@@ -71,7 +71,7 @@ export default function Home() {
                   className="border-emerald-700/40 hover:bg-emerald-950/30 hover:text-white text-emerald-400 bg-transparent"
                 >
                   <Link href="/doctors">
-                    Find Doctors <Stethoscope className="ml-2 h-4 w-4" />
+                    Book Consultation <Stethoscope className="ml-2 h-4 w-4" />
                   </Link>
                 </Button>
 

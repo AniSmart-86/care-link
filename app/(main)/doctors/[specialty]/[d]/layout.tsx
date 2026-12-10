@@ -40,9 +40,9 @@ export default async function DoctorProfileLayout({ children, params }: Props) {
   return (
     <div className="container mx-auto px-4 pt-20 pb-12 max-w-6xl">
       <PageHeader
-        title={`Dr. ${doctor.name}`}
-        backLink={`/doctors/${doctor.specialty}`}
-        backLabel={`Back to ${doctor.specialty}`}
+        title={`Dr. ${doctor.name || "Specialist"}`}
+        backLink="/doctors"
+        backLabel="All Doctors"
       />
       {children}
     </div>

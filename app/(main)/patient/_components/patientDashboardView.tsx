@@ -99,7 +99,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
   });
 
   return (
-    <div className="container mx-auto px-3 sm:px-4 max-w-7xl space-y-6">
+    <div className="container mx-auto px-3 sm:px-6 max-w-7xl space-y-6">
       {/* Welcome Banner (Mobile Optimized) */}
       <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-emerald-950/70 via-muted/50 to-emerald-950/70 border border-emerald-800/40 p-5 sm:p-8 shadow-xl no-print">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
@@ -121,7 +121,9 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
                 <h1 className="text-xl sm:text-3xl font-extrabold text-white truncate">
                   Welcome, {user.name || "Patient"}
                 </h1>
-              
+                <Badge className="bg-emerald-900/60 text-emerald-300 border border-emerald-700/40 text-[10px]">
+                  Patient Portal
+                </Badge>
               </div>
               <p className="text-muted-foreground text-xs sm:text-sm mt-1">
                 Analyze lab results, manage printable health histories, verify drugs, and book specialists.
@@ -129,19 +131,19 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full md:w-auto">
             <Button
               type="button"
               onClick={() => handleTabChange("lab-analyzer")}
               variant="outline"
               size="sm"
-              className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 h-10 px-4"
+              className="border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40 h-10 px-3 sm:px-4 text-xs sm:text-sm"
             >
-              <FlaskConical className="h-4 w-4 mr-1.5" /> Analyze Lab Result
+              <FlaskConical className="h-4 w-4 mr-1.5 shrink-0" /> Analyze Lab
             </Button>
-            <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-10 px-4">
+            <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-10 px-3 sm:px-4 text-xs sm:text-sm">
               <Link href="/doctors">
-                <Plus className="h-4 w-4 mr-1.5" /> Book Consultation
+                <Plus className="h-4 w-4 mr-1.5 shrink-0" /> Book Consultation
               </Link>
             </Button>
           </div>
@@ -494,96 +496,172 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
                 Find a verified doctor, review their fee upfront, and confirm your booking.
               </p>
               <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                <Link href="/doctors">Find Doctors</Link>
+                <Link href="/doctors">Book Consultation</Link>
               </Button>
             </Card>
           ) : viewMode === "table" ? (
-            <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-emerald-900/40 bg-muted/40 text-muted-foreground text-[11px] uppercase tracking-wider">
-                      <th className="py-3 px-4 font-semibold">Doctor</th>
-                      <th className="py-3 px-4 font-semibold">Date & Time</th>
-                      <th className="py-3 px-4 font-semibold">Fee</th>
-                      <th className="py-3 px-4 font-semibold">Status & Refund</th>
-                      <th className="py-3 px-4 font-semibold">Cancellation Details</th>
-                      <th className="py-3 px-4 font-semibold text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-900/20">
-                    {appointments.map((apt) => (
-                      <tr key={apt.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <p className="font-semibold text-white">Dr. {apt.doctor?.name}</p>
-                          <p className="text-[11px] text-emerald-400">{apt.doctor?.specialty}</p>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-300">
-                          <p>{format(new Date(apt.startTime), "MMM d, yyyy")}</p>
-                          <p className="text-muted-foreground">
-                            {format(new Date(apt.startTime), "h:mm a")} - {format(new Date(apt.endTime), "h:mm a")}
-                          </p>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap font-bold text-white">
-                          {formatNaira(apt.amountPaid || apt.doctor?.consultationFee || 15000)}
-                          <span className="block text-[10px] font-normal text-emerald-400">
-                            {apt.isPaid ? "Paid" : "Pending"}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] block w-fit ${
-                              apt.status === "COMPLETED"
-                                ? "text-emerald-400 border-emerald-800/40"
-                                : apt.status === "CANCELED"
-                                ? "text-red-400 border-red-800/40"
-                                : "text-amber-400 border-amber-800/40"
-                            }`}
-                          >
-                            {apt.status}
+            <>
+              {/* Mobile Responsive Compact List */}
+              <div className="space-y-3 md:hidden">
+                {appointments.map((apt) => (
+                  <Card key={apt.id} className="border-emerald-900/30 bg-muted/20">
+                    <CardContent className="p-4 space-y-3 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-white text-sm">Dr. {apt.doctor?.name}</p>
+                          <p className="text-emerald-400">{apt.doctor?.specialty}</p>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] ${
+                            apt.status === "COMPLETED"
+                              ? "text-emerald-400 border-emerald-800/40"
+                              : apt.status === "CANCELED"
+                              ? "text-red-400 border-red-800/40"
+                              : "text-amber-400 border-amber-800/40"
+                          }`}
+                        >
+                          {apt.status}
+                        </Badge>
+                      </div>
+
+                      <div className="flex items-center justify-between text-muted-foreground pt-1 border-t border-emerald-950/50">
+                        <span>
+                          {format(new Date(apt.startTime), "MMM d, yyyy • h:mm a")}
+                        </span>
+                        <span className="font-bold text-white">
+                          {formatNaira(apt.amountPaid || apt.doctor?.consultationFee || 10000)}
+                        </span>
+                      </div>
+
+                      {apt.status === "CANCELED" && apt.refundStatus && apt.refundStatus !== "NONE" && (
+                        <div className="p-2 rounded-lg bg-amber-950/30 border border-amber-900/40 flex items-center justify-between">
+                          <span className="text-amber-200">{apt.cancellationReason || "Cancelled"}</span>
+                          <Badge className={apt.refundStatus === "PAID" ? "bg-emerald-600 text-white text-[10px]" : "bg-amber-600 text-white text-[10px]"}>
+                            Refund {apt.refundStatus}
                           </Badge>
-                          {apt.status === "CANCELED" && apt.refundStatus === "PENDING" && (
-                            <Badge className="bg-amber-600 text-white text-[10px] block w-fit">
-                              Refund Pending
-                            </Badge>
-                          )}
-                          {apt.status === "CANCELED" && apt.refundStatus === "PAID" && (
-                            <Badge className="bg-emerald-600 text-white text-[10px] block w-fit">
-                              Refund Paid
-                            </Badge>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs max-w-xs">
-                          {apt.status === "CANCELED" ? (
-                            <div className="space-y-0.5">
-                              <span className="text-red-300 font-medium block">
-                                By {apt.cancelledBy || "System"}
-                              </span>
-                              <span className="text-muted-foreground">
-                                {apt.cancellationReason || "Cancelled"}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap text-right">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setViewMode("cards")}
-                            className="h-7 text-xs border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40"
-                          >
-                            Details / Join
+                        </div>
+                      )}
+
+                      <div className="flex gap-2 pt-1">
+                        {apt.status === "SCHEDULED" && apt.videoSessionId && apt.videoSessionToken && (
+                          <Button asChild size="sm" className="flex-1 h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs">
+                            <Link href={`/video-call?sessionId=${apt.videoSessionId}&token=${apt.videoSessionToken}&appointmentId=${apt.id}`}>
+                              <Video className="h-3.5 w-3.5 mr-1.5" /> Join Video
+                            </Link>
                           </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setViewMode("cards")}
+                          className="flex-1 h-8 text-xs border-emerald-700/40 text-emerald-400"
+                        >
+                          Details
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
-            </Card>
+
+              {/* Desktop & Tablet Data Table */}
+              <Card className="hidden md:block border-emerald-900/30 bg-muted/20 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                      <tr className="border-b border-emerald-900/40 bg-muted/40 text-muted-foreground text-[11px] uppercase tracking-wider">
+                        <th className="py-3 px-4 font-semibold">Doctor</th>
+                        <th className="py-3 px-4 font-semibold">Date &amp; Time</th>
+                        <th className="py-3 px-4 font-semibold">Fee</th>
+                        <th className="py-3 px-4 font-semibold">Status &amp; Refund</th>
+                        <th className="py-3 px-4 font-semibold">Cancellation Details</th>
+                        <th className="py-3 px-4 font-semibold text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-emerald-900/20">
+                      {appointments.map((apt) => (
+                        <tr key={apt.id} className="hover:bg-muted/20 transition-colors">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <p className="font-semibold text-white">Dr. {apt.doctor?.name}</p>
+                            <p className="text-[11px] text-emerald-400">{apt.doctor?.specialty}</p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-xs text-gray-300">
+                            <p>{format(new Date(apt.startTime), "MMM d, yyyy")}</p>
+                            <p className="text-muted-foreground">
+                              {format(new Date(apt.startTime), "h:mm a")} - {format(new Date(apt.endTime), "h:mm a")}
+                            </p>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap font-bold text-white">
+                            {formatNaira(apt.amountPaid || apt.doctor?.consultationFee || 10000)}
+                            <span className="block text-[10px] font-normal text-emerald-400">
+                              {apt.isPaid ? "Paid" : "Pending"}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] block w-fit ${
+                                apt.status === "COMPLETED"
+                                  ? "text-emerald-400 border-emerald-800/40"
+                                  : apt.status === "CANCELED"
+                                  ? "text-red-400 border-red-800/40"
+                                  : "text-amber-400 border-amber-800/40"
+                              }`}
+                            >
+                              {apt.status}
+                            </Badge>
+                            {apt.status === "CANCELED" && apt.refundStatus === "PENDING" && (
+                              <Badge className="bg-amber-600 text-white text-[10px] block w-fit">
+                                Refund Pending
+                              </Badge>
+                            )}
+                            {apt.status === "CANCELED" && apt.refundStatus === "PAID" && (
+                              <Badge className="bg-emerald-600 text-white text-[10px] block w-fit">
+                                Refund Paid
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-xs max-w-xs">
+                            {apt.status === "CANCELED" ? (
+                              <div className="space-y-0.5">
+                                <span className="text-red-300 font-medium block">
+                                  By {apt.cancelledBy || "System"}
+                                </span>
+                                <span className="text-muted-foreground">
+                                  {apt.cancellationReason || "Cancelled"}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {apt.status === "SCHEDULED" && apt.videoSessionId && apt.videoSessionToken && (
+                                <Button asChild size="sm" className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+                                  <Link href={`/video-call?sessionId=${apt.videoSessionId}&token=${apt.videoSessionToken}&appointmentId=${apt.id}`}>
+                                    <Video className="h-3 w-3 mr-1" /> Join
+                                  </Link>
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setViewMode("cards")}
+                                className="h-7 text-xs border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40"
+                              >
+                                Details
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </>
           ) : (
             <div className="space-y-4">
               {appointments.map((apt) => (
