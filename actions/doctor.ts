@@ -38,7 +38,7 @@ function isGeneralPhysicianSpecialty(specialty: string | null | undefined): bool
   );
 }
 
-export function buildDoctorDetailUrl(
+function buildDoctorDetailUrl(
   specialty: string | null | undefined,
   doctorId: string
 ): string {

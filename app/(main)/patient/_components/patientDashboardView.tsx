@@ -106,7 +106,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
           <div className="flex items-center gap-3.5 sm:gap-4">
             <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xl shrink-0">
               {user.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
+               
                 <img
                   src={user.imageUrl}
                   alt={user.name || "Patient"}
