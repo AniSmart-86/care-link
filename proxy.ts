@@ -42,31 +42,35 @@ async function verifyEdgeToken(token: string, secret: string) {
 const protectedPaths = ["/patient", "/doctor", "/admin", "/video-call", "/onboarding"];
 const authPaths = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"];
 
+function matchesPath(pathname: string, path: string) {
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const user = token ? await verifyEdgeToken(token, SESSION_SECRET) : null;
 
   // 1. If user is logged in and visits auth pages, redirect to respective dashboard
-  if (user && authPaths.some((p) => pathname.startsWith(p))) {
+  if (user && authPaths.some((path) => matchesPath(pathname, path))) {
     const target = user.role === "ADMIN" ? "/admin" : user.role === "DOCTOR" ? "/doctor" : "/patient";
     return NextResponse.redirect(new URL(target, req.url));
   }
 
   // 2. If user is not logged in and visits protected route, redirect to sign-in
-  if (!user && protectedPaths.some((p) => pathname.startsWith(p))) {
+  if (!user && protectedPaths.some((path) => matchesPath(pathname, path))) {
     const signInUrl = new URL("/sign-in", req.url);
     signInUrl.searchParams.set("returnUrl", pathname);
     return NextResponse.redirect(signInUrl);
   }
 
   // 3. Admin protection
-  if (pathname.startsWith("/admin") && user?.role !== "ADMIN") {
+  if (matchesPath(pathname, "/admin") && user?.role !== "ADMIN") {
     return NextResponse.redirect(new URL("/patient", req.url));
   }
 
   // 4. Doctor protection
-  if (pathname.startsWith("/doctor") && user?.role !== "DOCTOR" && user?.role !== "ADMIN") {
+  if (matchesPath(pathname, "/doctor") && user?.role !== "DOCTOR" && user?.role !== "ADMIN") {
     return NextResponse.redirect(new URL("/patient", req.url));
   }
 
