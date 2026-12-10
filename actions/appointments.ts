@@ -4,7 +4,6 @@ import crypto from "crypto";
 import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { addDays, addMinutes, endOfDay, format, isBefore } from "date-fns";
-import { revalidatePath } from "next/cache";
 import { Vonage } from "@vonage/server-sdk";
 import { Auth } from "@vonage/auth";
 import { MediaMode } from "@vonage/video";

@@ -36,7 +36,7 @@ export interface DoctorSummary {
   availableBalance?: number | null;
   verificationStatus?: string | null;
   createdAt: Date | string;
-  doctorAppointments?: { id: string; status: string; amountPaid: number }[];
+  doctorAppointments?: { id: string; status: string; amountPaid: number | null }[];
 }
 
 export interface PatientSummary {
@@ -45,7 +45,7 @@ export interface PatientSummary {
   email: string;
   phone?: string | null;
   createdAt: Date | string;
-  patientAppointments?: { id: string; status: string; amountPaid: number; createdAt: Date | string }[];
+  patientAppointments?: { id: string; status: string; amountPaid: number | null; createdAt: Date | string }[];
 }
 
 export interface TransactionRecord {

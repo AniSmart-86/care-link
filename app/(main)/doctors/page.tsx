@@ -1,6 +1,7 @@
 "use client"
 
 import { getCurrentUser } from '@/actions/user';
+import { getDoctorAvailability } from '@/actions/doctor';
 import { Card, CardContent } from '@/components/ui/card';
 import { SPECIALTIES } from '@/lib/specialties';
 import Link from 'next/link';
@@ -10,17 +11,51 @@ import React, { useEffect, useState } from 'react'
 import { toast } from 'sonner';
 
 const SpecialtyPage = () => {
-
-  
-   const [user, setUser] = useState<Awaited<ReturnType<typeof getCurrentUser>> | null>(null);
+  const [user, setUser] = useState<Awaited<ReturnType<typeof getCurrentUser>> | null>(null);
+  const [availability, setAvailability] = useState<"loading" | "available" | "empty" | "error">("loading");
 
   useEffect(() => {
     getCurrentUser().then(setUser);
   }, []);
 
+  useEffect(() => {
+    getDoctorAvailability().then((result) => {
+      if ("error" in result) {
+        setAvailability("error");
+        toast.error(result.error);
+        return;
+      }
 
- 
-   
+      setAvailability(result.available ? "available" : "empty");
+    }).catch((error: unknown) => {
+      console.error("Error checking doctor availability:", error);
+      setAvailability("error");
+      toast.error("Unable to check doctor availability right now.");
+    });
+  }, []);
+
+  if (availability === "loading") {
+    return <p className="py-12 text-center text-muted-foreground">Checking doctor availability...</p>;
+  }
+
+  if (availability === "error") {
+    return (
+      <div className="py-12 text-center">
+        <h1 className="mb-2 text-xl font-semibold text-white">Doctors are unavailable right now</h1>
+        <p className="text-muted-foreground">Please try again later.</p>
+      </div>
+    );
+  }
+
+  if (availability === "empty") {
+    return (
+      <div className="py-12 text-center">
+        <h1 className="mb-2 text-xl font-semibold text-white">No doctors available right now</h1>
+        <p className="text-muted-foreground">Please come back later.</p>
+      </div>
+    );
+  }
+
   return (
 <>    
     <div className='flex flex-col items-center justify-center bg-linear-to-r from-emerald-900/20 to-purple-500/30 text-center p-4 rounded-md'>

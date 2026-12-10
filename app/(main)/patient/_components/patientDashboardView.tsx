@@ -121,9 +121,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
                 <h1 className="text-xl sm:text-3xl font-extrabold text-white truncate">
                   Welcome, {user.name || "Patient"}
                 </h1>
-                <Badge variant="outline" className="bg-emerald-900/40 text-emerald-400 border-emerald-700/40 text-[10px]">
-                  Patient Portal
-                </Badge>
+              
               </div>
               <p className="text-muted-foreground text-xs sm:text-sm mt-1">
                 Analyze lab results, manage printable health histories, verify drugs, and book specialists.
