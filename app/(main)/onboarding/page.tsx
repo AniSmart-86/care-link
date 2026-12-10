@@ -17,8 +17,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { setUserRole } from "@/actions/user";
 import CertificateUpload from "@/components/certificateUpload";
+import ProfileImageUpload from "@/components/profileImageUpload";
 
 const doctorFormSchema = z.object({
+  imageUrl: z.string().url("Please upload a valid profile image").optional().or(z.literal("")),
   specialty: z.string().min(1, "Specialty is required"),
   experience: z.number().min(1, "Experience must be at least 1 year"),
   consultationFee: z.number().min(1000, "Minimum consultation fee is ₦1,000"),
@@ -40,6 +42,7 @@ const Onboardingpage = () => {
   } = useForm({
     resolver: zodResolver(doctorFormSchema),
     defaultValues: {
+      imageUrl: "",
       specialty: "",
       experience: 2,
       consultationFee: 1000,
@@ -50,6 +53,7 @@ const Onboardingpage = () => {
 
   const specialtyValue = watch("specialty");
   const credentialUrlValue = watch("credentialUrl");
+  const imageUrlValue = watch("imageUrl");
 
   const handlePatientSubmit = async () => {
     if (loading) return;
@@ -69,6 +73,7 @@ const Onboardingpage = () => {
     if (loading) return;
     const formData = new FormData();
     formData.append("role", "DOCTOR");
+    formData.append("imageUrl", values.imageUrl || "");
     formData.append("specialty", values.specialty);
     formData.append("experience", values.experience.toString());
     formData.append("consultationFee", values.consultationFee.toString());
@@ -163,6 +168,15 @@ const Onboardingpage = () => {
           </div>
 
           <form className="w-full space-y-5" onSubmit={handleSubmit(doctorSubmit)}>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-gray-300">Profile Photo (Optional)</Label>
+              <ProfileImageUpload
+                value={imageUrlValue}
+                onChange={(url) => setValue("imageUrl", url, { shouldValidate: true })}
+              />
+              {errors.imageUrl && <p className="text-red-400 text-xs">{errors.imageUrl.message}</p>}
+            </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="specialty" className="text-xs font-semibold text-gray-300">
                 Medical Specialty

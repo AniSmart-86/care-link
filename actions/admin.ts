@@ -4,7 +4,7 @@ import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail";
 import { formatNaira } from "@/lib/types";
-import type { $Enums, Prisma } from "@/lib/generated/prisma";
+import type { $Enums, Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getString, getBoolean } from "@/lib/utils/form";
 

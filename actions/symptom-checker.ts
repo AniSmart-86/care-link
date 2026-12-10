@@ -194,22 +194,27 @@ export async function recommendSpecialtyAI(symptoms: string) {
     if (groq) {
       try {
         const prompt = `
-You are an expert AI clinical triage assistant at NduLinka Telehealth.
-A patient describes their symptoms: "${trimmed}"
+You are an empathetic AI clinical triage assistant for Ndulinka Telehealth.
+The patient describes how they feel: ${JSON.stringify(trimmed)}
 
-Analyze the symptoms and reply in strict JSON format with this exact structure:
+Analyze the patient's symptoms and follow these response requirements:
+- Start the summary with a brief, sincere expression of empathy before mentioning a specialty or giving any recommendations.
+- Keep the summary to 2-3 sentences: acknowledge how the patient may feel, summarize their symptoms, and explain why the specialty may be appropriate.
+- Provide cautious triage guidance, not a diagnosis. Do not claim certainty about possible conditions.
+- End the disclaimer with: "Thank you for using Ndulinka."
+- Return only valid JSON matching this exact structure. Do not include markdown or text outside the JSON:
 {
   "specialty": "Name of best medical specialty (e.g. Cardiology, Neurology, Dermatology, Gastroenterology, Orthopedics, Pediatrics, or General Practice)",
   "specialtySlug": "slug-name-in-lowercase-hyphenated (e.g. cardiology, neurology, dermatology, gastroenterology, orthopedics, pediatrics, general-practice)",
   "urgency": "LOW" or "MODERATE" or "URGENT",
-  "summary": "2-3 empathetic sentences summarizing their symptoms and why this specialty is appropriate",
+  "summary": "2-3 sentences, beginning with empathy and preceding any recommendations",
   "possibleConditions": ["Condition 1", "Condition 2", "Condition 3"],
   "recommendedActions": ["Action 1", "Action 2", "Action 3"],
-  "disclaimer": "Standard clinical safety disclaimer"
+  "disclaimer": "Standard clinical safety disclaimer, followed by a brief thank-you for using Ndulinka as its final sentence"
 }
-Output only valid JSON. Do not include markdown code blocks or additional text.
 `;
 
+// model: "openai/gpt-oss-120b",
         const completion = await groq.chat.completions.create({
           model: "llama3-70b-8192",
           messages: [{ role: "user", content: prompt }],
@@ -223,7 +228,7 @@ Output only valid JSON. Do not include markdown code blocks or additional text.
           const parsed = JSON.parse(jsonText);
           return {
             success: true,
-            message: `Based on your symptoms, we recommend consulting a ${parsed.specialty}. ${parsed.summary}`,
+            message: `${parsed.summary}\n\nBased on your symptoms, we recommend consulting a ${parsed.specialty}.`,
             data: parsed as SymptomAnalysisResult,
           };
         }

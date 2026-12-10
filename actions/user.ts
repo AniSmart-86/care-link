@@ -28,7 +28,16 @@ export async function setUserRole(formData: FormData) {
   const experienceStr = getString(formData, "experience");
   const credentialUrl = getString(formData, "credentialUrl");
   const description = getString(formData, "description");
+  const imageUrl = getOptionalString(formData, "imageUrl");
   const consultationFeeStr = getOptionalString(formData, "consultationFee") || "15000";
+
+  if (imageUrl) {
+    try {
+      if (new URL(imageUrl).protocol !== "https:") throw new Error();
+    } catch {
+      throw new Error("Profile image URL must be a valid HTTPS URL.");
+    }
+  }
 
   const experience = Number.parseInt(experienceStr, 10);
   if (!Number.isFinite(experience) || experience < 0) {
@@ -41,6 +50,7 @@ export async function setUserRole(formData: FormData) {
     where: { id: user.id },
     data: {
       role: "DOCTOR",
+      ...(imageUrl ? { imageUrl } : {}),
       specialty,
       experience,
       credentialUrl,

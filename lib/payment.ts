@@ -1,7 +1,7 @@
 import db from "./prisma";
 import { sendEmail } from "./mail";
 import { formatNaira, type AppointmentRecord } from "./types";
-import type { Prisma } from "@/lib/generated/prisma";
+import type { Prisma } from "@prisma/client";
 import { format } from "date-fns";
 
 export type PaymentConfirmationResult =

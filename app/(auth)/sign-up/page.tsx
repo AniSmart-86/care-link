@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { registerAction } from "@/actions/auth";
 import { SPECIALTIES } from "@/lib/specialties";
 import CertificateUpload from "@/components/certificateUpload";
+import ProfileImageUpload from "@/components/profileImageUpload";
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -30,6 +31,7 @@ export default function SignUpPage() {
   const [experience, setExperience] = useState("2");
   const [consultationFee, setConsultationFee] = useState("1000");
   const [credentialUrl, setCredentialUrl] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
   const [description, setDescription] = useState("");
 
   const [loading, setLoading] = useState(false);
@@ -77,6 +79,7 @@ export default function SignUpPage() {
         formData.append("experience", experience);
         formData.append("consultationFee", consultationFee);
         formData.append("credentialUrl", credentialUrl.trim());
+        formData.append("imageUrl", imageUrl);
         formData.append("description", description.trim());
       }
 
@@ -190,6 +193,11 @@ export default function SignUpPage() {
               <p className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">
                 Practitioner Details
               </p>
+
+              <div className="space-y-1">
+                <Label className="text-xs text-gray-300">Profile Photo (Optional)</Label>
+                <ProfileImageUpload value={imageUrl} onChange={setImageUrl} />
+              </div>
 
               <div className="space-y-1">
                 <Label className="text-xs text-gray-300">Medical Specialty *</Label>

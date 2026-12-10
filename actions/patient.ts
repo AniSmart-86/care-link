@@ -7,7 +7,7 @@ import { formatNaira } from "@/lib/types";
 import { revalidatePath } from "next/cache";
 import { getString, getOptionalString } from "@/lib/utils/form";
 import { format } from "date-fns";
-import type { $Enums, Prisma } from "@/lib/generated/prisma";
+import type { $Enums, Prisma } from "@prisma/client";
 
 export async function getPatientAppointments() {
   try {

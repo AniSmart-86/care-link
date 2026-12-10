@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail";
 import { calculateWithdrawalBreakdown, formatNaira } from "@/lib/types";
 import { getString } from "@/lib/utils/form";
-import type { Prisma } from "@/lib/generated/prisma";
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
 export async function requestWithdrawalAction(formData: FormData) {

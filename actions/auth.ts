@@ -23,6 +23,15 @@ export async function registerAction(formData: FormData) {
     const password = getString(formData, "password");
     const roleInput = getString(formData, "role").toUpperCase();
     const phone = getOptionalString(formData, "phone");
+    const imageUrl = getOptionalString(formData, "imageUrl");
+
+    if (imageUrl) {
+      try {
+        if (new URL(imageUrl).protocol !== "https:") throw new Error();
+      } catch {
+        return { success: false, message: "Profile image URL must be a valid HTTPS URL." };
+      }
+    }
 
     if (password.length < 6) {
       return { success: false, message: "Password must be at least 6 characters long." };
@@ -59,6 +68,7 @@ export async function registerAction(formData: FormData) {
         name,
         email,
         phone,
+        imageUrl: role === "DOCTOR" ? imageUrl : null,
         password: hashedPassword,
         role,
         failedLoginAttempts: 0,
