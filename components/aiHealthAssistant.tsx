@@ -121,7 +121,7 @@ export const AiHealthAssistant: React.FC = () => {
 
   return (
     <div className="w-full">
-      <Card className="border border-emerald-500/30 bg-slate-950 shadow-2xl rounded-2xl overflow-hidden flex flex-col h-[75vh] min-h-[540px] max-h-[820px]">
+      <Card className="border border-emerald-500/30 bg-slate-950 shadow-2xl rounded-2xl overflow-hidden flex flex-col h-[75vh] min-h-135 max-h-205">
         {/* Social Chat Header */}
         <CardHeader className="py-3.5 px-4 sm:px-6 border-b border-slate-800 bg-slate-900/95 shrink-0">
           <div className="flex items-center justify-between gap-3">
@@ -159,7 +159,7 @@ export const AiHealthAssistant: React.FC = () => {
         </CardHeader>
 
         {/* Social Chat Feed */}
-        <CardContent className="flex-1 p-3 h-full sm:p-5 space-y-4 bg-slate-900/75">
+        <CardContent className="flex-1 overflow-y-auto p-3 h-full sm:p-5 space-y-4 bg-slate-900/75">
           {/* Date pill */}
           <div className="flex justify-center">
             <span className="px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700/70 text-[11px] font-medium text-slate-300">
@@ -172,7 +172,7 @@ export const AiHealthAssistant: React.FC = () => {
             return (
               <div
                 key={msg.id}
-                className={`flex items-end gap-2.5 max-w-[92%] sm:max-w-[80%] ${
+                className={`flex items-end gap-2.5 max-w-[100%] sm:max-w-[80%] ${
                   isUser ? "ml-auto flex-row-reverse" : "mr-auto"
                 }`}
               >
