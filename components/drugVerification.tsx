@@ -15,19 +15,11 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { DrugVerificationResult, verifyDrugByNafdac } from "@/actions/drugsverification";
 import useFetch from "@/hooks/useFetch";
 
-const SAMPLE_DRUGS = [
-  { label: "Coartem 80/480", nafdac: "06-4986", type: "Antimalarial" },
-  { label: "Emzor Paracetamol", nafdac: "04-2195", type: "Analgesic" },
-  { label: "Amoxil 500", nafdac: "04-5821", type: "Antibiotic" },
-  { label: "Augmentin 625", nafdac: "04-1189", type: "Antibacterial" },
-  { label: "Lonart Forte", nafdac: "04-9876", type: "Antimalarial" },
-];
 
 export const DrugVerification: React.FC = () => {
   const [nafdacNumber, setNafdacNumber] = useState("");
@@ -98,7 +90,7 @@ export const DrugVerification: React.FC = () => {
             <div className="relative flex-1">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Enter NAFDAC Reg. No. (e.g., 06-4986, 04-2195)"
+                placeholder="Enter NAFDAC Reg. No.(e.g. B4-4986)"
                 value={nafdacNumber}
                 onChange={(e) => setNafdacNumber(e.target.value)}
                 className="pl-10 h-11 bg-background/80 border-emerald-900/40 focus-visible:ring-emerald-500 uppercase tracking-wide font-mono text-sm"
@@ -124,24 +116,7 @@ export const DrugVerification: React.FC = () => {
             </Button>
           </form>
 
-          <div className="pt-2">
-            <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3 text-emerald-400" /> Quick verify authentic test medicines:
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {SAMPLE_DRUGS.map((drug) => (
-                <button
-                  key={drug.nafdac}
-                  type="button"
-                  onClick={() => handleSelectSample(drug.nafdac)}
-                  className="px-2.5 py-1.5 text-xs rounded-md bg-muted/40 hover:bg-emerald-950/60 border border-emerald-900/30 hover:border-emerald-700/50 text-gray-300 hover:text-emerald-300 transition-all flex items-center gap-1.5"
-                >
-                  <span className="font-medium">{drug.label}</span>
-                  <span className="text-[10px] text-muted-foreground font-mono">({drug.nafdac})</span>
-                </button>
-              ))}
-            </div>
-          </div>
+        
         </CardContent>
       </Card>
 

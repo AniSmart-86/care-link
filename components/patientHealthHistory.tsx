@@ -363,7 +363,7 @@ export const PatientHealthHistory: React.FC<PatientHealthHistoryProps> = ({
                         size="icon"
                         disabled={deletingId === report.id}
                         onClick={() => handleDeleteLabReport(report.id)}
-                        className="h-8 w-8 text-muted-foreground hover:text-red-400 no-print"
+                        className="h-8 w-8 text-red-500 hover:text-red-400 no-print"
                         title="Delete Report"
                       >
                         <Trash2 className="h-4 w-4" />

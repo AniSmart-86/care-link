@@ -135,13 +135,11 @@ export const AiHealthAssistant: React.FC = () => {
               <div className="min-w-0">
                 <CardTitle className="text-sm sm:text-base font-bold text-white flex items-center gap-2 truncate">
                   NduLinka AI Assistant
-                  <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold px-2 py-0">
-                    Groq AI
-                  </Badge>
+                
                 </CardTitle>
                 <CardDescription className="text-xs text-emerald-400/90 flex items-center gap-1.5 truncate">
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Active now • Symptom triage &amp; specialist matching
+                  Active now 
                 </CardDescription>
               </div>
             </div>
@@ -214,7 +212,7 @@ export const AiHealthAssistant: React.FC = () => {
                         : "bg-slate-800 border border-slate-700/90 text-slate-100 rounded-bl-xs"
                     }`}
                   >
-                    <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                    <p className="whitespace-pre-wrap wrap-break-word">{msg.text}</p>
                     <div
                       className={`flex items-center gap-1 mt-1.5 text-[10px] ${
                         isUser ? "justify-end text-emerald-100/80" : "justify-start text-slate-400"
@@ -366,9 +364,9 @@ export const AiHealthAssistant: React.FC = () => {
         </CardContent>
 
         {/* Quick Suggestion Chips */}
-        <div className="px-4 py-2.5 bg-slate-950 border-t border-slate-800 shrink-0">
-          <p className="text-[11px] font-medium text-slate-400 mb-1.5 flex items-center gap-1">
-            <Sparkles className="h-3 w-3 text-emerald-400" /> Quick symptoms:
+        <div className="px-4 py-2.5 bg-slate-950 border-t border-slate-800 shrink-0 mt-20">
+          <p className="text-[11px] font-bold text-slate-400 mb-1.5 flex items-center gap-1">
+            Quick symptoms:
           </p>
           <div className="flex gap-2 overflow-x-auto pb-1 text-xs scrollbar-none">
             {QUICK_PROMPTS.map((prompt, idx) => (
@@ -377,7 +375,7 @@ export const AiHealthAssistant: React.FC = () => {
                 type="button"
                 disabled={loading}
                 onClick={() => handleSubmit(prompt)}
-                className="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-800 hover:bg-emerald-900/70 border border-slate-700 hover:border-emerald-500/50 text-slate-200 hover:text-emerald-200 transition-colors text-xs font-medium"
+                className="whitespace-nowrap px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 border border-slate-700 hover:border-emerald-500/50 text-white hover:text-emerald-200 transition-colors text-xs font-medium"
               >
                 {prompt}
               </button>
@@ -395,7 +393,7 @@ export const AiHealthAssistant: React.FC = () => {
             className="flex items-end gap-2.5"
           >
             <Textarea
-              placeholder="Message NduLinka AI... (e.g. 'I have had a high fever and headache for 2 days')"
+              placeholder="Describe how you feel..."
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -417,8 +415,8 @@ export const AiHealthAssistant: React.FC = () => {
               )}
             </Button>
           </form>
-          <p className="text-[11px] text-slate-400 mt-1.5 text-center">
-            Press Enter to send • Powered by Groq • For emergencies, call local emergency services immediately.
+          <p className="text-[8px] text-slate-400 mt-1.5 text-center">
+           For emergencies, call local emergency services immediately.
           </p>
         </div>
       </Card>

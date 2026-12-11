@@ -286,7 +286,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
           {/* Attached Image Preview */}
           {imagePreview && (
             <div className="relative p-3 rounded-xl bg-background/70 border border-emerald-800/40 flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+            
               <img
                 src={imagePreview}
                 alt="Lab result preview"
@@ -345,7 +345,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
 
             {/* Quick Example Chips */}
             <div className="space-y-1.5">
-              <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+              <p className="text-[11px] text-muted-foreground font-bold flex items-center gap-1">
                  Or try a sample lab panel:
               </p>
               <div className="flex flex-wrap gap-2">
@@ -354,7 +354,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
                     key={idx}
                     type="button"
                     onClick={() => applySample(sample)}
-                    className="px-2.5 py-1 rounded-md bg-emerald-300 hover:bg-emerald-950/60 border border-emerald-900/30 text-[11px] text-gray-300  transition-colors"
+                    className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 border border-emerald-900/30 text-[11px] text-white  transition-colors"
                   >
                     {sample.label}
                   </button>
