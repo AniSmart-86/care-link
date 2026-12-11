@@ -41,6 +41,8 @@ export interface Appointment {
   isPaid?: boolean;
   amountPaid?: number | null;
   paymentReference?: string | null;
+  videoSessionId?: string | null;
+  videoSessionToken?: string | null;
   cancelledBy?: string | null;
   cancellationReason?: string | null;
   cancelledAt?: string | Date | null;
@@ -68,10 +70,24 @@ export interface Appointment {
 interface Props {
   appointment: Appointment;
   userRole: string;
+  displayCard?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
-  const [open, setOpen] = useState(false);
+const AppointmentCard: React.FC<Props> = ({
+  appointment,
+  userRole,
+  displayCard = true,
+  open: openProp,
+  onOpenChange,
+}) => {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = openProp ?? internalOpen;
+  const setOpen = (nextOpen: boolean) => {
+    if (openProp === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [action, setAction] = useState<string | null>(null);
   const [notes, setNotes] = useState(appointment.notes || "");
   const [cancelReason, setCancelReason] = useState("");
@@ -203,6 +219,7 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
 
   return (
     <>
+      {displayCard && (
       <Card className="border-emerald-900/30 bg-muted/20 hover:border-emerald-700/40 transition-all">
         <CardContent className="p-4 space-y-3">
           <div className="flex flex-col md:flex-row justify-between gap-4">
@@ -327,10 +344,11 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Details Dialog */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg bg-background border-emerald-900/40 text-white">
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-lg max-h-[calc(100dvh-1rem)] overflow-y-auto bg-background border-emerald-900/40 text-white p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-white">Appointment Details</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -339,16 +357,16 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-xs sm:text-sm">
-            <div className="p-3.5 rounded-xl bg-muted/30 border border-muted/40 flex items-center gap-3">
+            <div className="min-w-0 p-3.5 rounded-xl bg-muted/30 border border-muted/40 flex items-center gap-3">
               <div className="p-2 rounded-full bg-emerald-950/80 border border-emerald-800/40">
                 {otherPartyIcon}
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground uppercase">{otherPartyLabel}</p>
-                <p className="text-white font-semibold">
+                <p className="text-white font-semibold break-words">
                   {userRole === "DOCTOR" ? otherParty?.name : `Dr. ${otherParty?.name}`}
                 </p>
-                <p className="text-xs text-emerald-400">
+                <p className="text-xs text-emerald-400 break-all">
                   {otherParty &&
                     (userRole === "DOCTOR"
                       ? "email" in otherParty
@@ -361,7 +379,7 @@ const AppointmentCard: React.FC<Props> = ({ appointment, userRole }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-lg bg-muted/20 border border-muted/40">
                 <p className="text-muted-foreground mb-1">Scheduled Time</p>
                 <p className="text-white font-medium">{formatDateTime(appointment.startTime)}</p>

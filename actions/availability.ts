@@ -3,61 +3,106 @@
 import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import { getDate } from "@/lib/utils/form";
-import { endOfDay, startOfDay } from "date-fns";
-
-interface SlotInput {
-  startTime: string;
-  endTime: string;
-}
 
 export async function setAvailabilitySlots(formData: FormData) {
   const user = await getCurrentUser();
   if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
-  const slotsJson = formData.get("slotsJson") as string | null;
-  const parsedSlots: { startTime: Date; endTime: Date }[] = [];
+  const slotsJson = formData.get("slotsJson");
+  if (typeof slotsJson !== "string") {
+    throw new Error("Select at least one date and time range.");
+  }
 
-  if (slotsJson) {
-    const rawList = JSON.parse(slotsJson) as SlotInput[];
-    if (!Array.isArray(rawList) || rawList.length === 0) {
-      throw new Error("Please select at least one date and time range.");
+  let rawList: unknown;
+  try {
+    rawList = JSON.parse(slotsJson);
+  } catch {
+    throw new Error("Availability details are invalid. Please try again.");
+  }
+
+  if (!Array.isArray(rawList) || rawList.length === 0) {
+    throw new Error("Please select at least one date and time range.");
+  }
+
+  const parsedSlots: { startTime: Date; endTime: Date }[] = [];
+  const now = new Date();
+  for (const item of rawList) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      !("startTime" in item) ||
+      !("endTime" in item) ||
+      typeof item.startTime !== "string" ||
+      typeof item.endTime !== "string"
+    ) {
+      throw new Error("Invalid date or time provided.");
     }
-    for (const item of rawList) {
-      const s = new Date(item.startTime);
-      const e = new Date(item.endTime);
-      if (isNaN(s.getTime()) || isNaN(e.getTime())) {
-        throw new Error("Invalid date or time provided.");
-      }
-      if (s >= e) {
-        throw new Error("Start time must be before end time.");
-      }
-      parsedSlots.push({ startTime: s, endTime: e });
+
+    const startTime = new Date(item.startTime);
+    const endTime = new Date(item.endTime);
+    const durationMinutes = (endTime.getTime() - startTime.getTime()) / 60000;
+    if (isNaN(startTime.getTime()) || isNaN(endTime.getTime())) {
+      throw new Error("Invalid date or time provided.");
     }
-  } else {
-    const startTime = getDate(formData, "startTime");
-    const endTime = getDate(formData, "endTime");
-    if (startTime >= endTime) throw new Error("Start time must be before end time");
+    if (startTime <= now) {
+      throw new Error("Availability must start in the future.");
+    }
+    if (
+      startTime >= endTime ||
+      startTime.getMinutes() % 30 !== 0 ||
+      endTime.getMinutes() % 30 !== 0 ||
+      durationMinutes < 30 ||
+      durationMinutes % 30 !== 0
+    ) {
+      throw new Error("Availability must use valid 30-minute time blocks.");
+    }
     parsedSlots.push({ startTime, endTime });
   }
 
-  // Remove unbooked slots on the same selected dates (and expired past unbooked slots)
+  parsedSlots.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
+  for (let index = 1; index < parsedSlots.length; index += 1) {
+    if (parsedSlots[index].startTime < parsedSlots[index - 1].endTime) {
+      throw new Error("Availability time ranges cannot overlap.");
+    }
+  }
+
   const existing = await db.availability.findMany({
     where: { doctorId: user.id },
     include: { appointment: true },
   });
 
-  const now = new Date();
+  const existingAvailabilityOverlap = existing.some((slot) =>
+    parsedSlots.some(
+      (target) => target.startTime < slot.endTime && target.endTime > slot.startTime
+    )
+  );
+  if (existingAvailabilityOverlap) {
+    throw new Error("This time overlaps existing availability. Remove it or choose a different time.");
+  }
+
+  const maxEndTime = parsedSlots[parsedSlots.length - 1].endTime;
+  const bookedAppointments = await db.appointment.findMany({
+    where: {
+      doctorId: user.id,
+      status: "SCHEDULED",
+      isPaid: true,
+      startTime: { lt: maxEndTime },
+      endTime: { gt: now },
+    },
+    select: { startTime: true, endTime: true },
+  });
+  if (
+    bookedAppointments.some((appointment) =>
+      parsedSlots.some(
+        (target) => target.startTime < appointment.endTime && target.endTime > appointment.startTime
+      )
+    )
+  ) {
+    throw new Error("Availability cannot overlap an existing appointment.");
+  }
+
   const deletableIds = existing
-    .filter((s) => {
-      if (s.appointment && s.appointment.length > 0) return false;
-      if (s.endTime < now) return true;
-      return parsedSlots.some((target) => {
-        const dayStart = startOfDay(target.startTime);
-        const dayEnd = endOfDay(target.startTime);
-        return s.startTime >= dayStart && s.startTime <= dayEnd;
-      });
-    })
+    .filter((slot) => slot.appointment.length === 0 && slot.endTime < now)
     .map((s) => s.id);
 
   if (deletableIds.length > 0) {
@@ -101,6 +146,20 @@ export async function deleteAvailabilitySlot(slotId: string) {
     throw new Error("Cannot delete a slot that already has a booked appointment.");
   }
 
+  const overlappingAppointment = await db.appointment.findFirst({
+    where: {
+      doctorId: user.id,
+      status: "SCHEDULED",
+      isPaid: true,
+      startTime: { lt: slot.endTime },
+      endTime: { gt: slot.startTime },
+    },
+    select: { id: true },
+  });
+  if (overlappingAppointment) {
+    throw new Error("Cannot remove availability that overlaps a paid appointment.");
+  }
+
   await db.availability.delete({
     where: { id: slotId },
   });
@@ -114,11 +173,10 @@ export async function getDoctorsAvailability() {
   const user = await getCurrentUser();
   if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
 
-  const todayStart = startOfDay(new Date());
   const slots = await db.availability.findMany({
     where: {
       doctorId: user.id,
-      endTime: { gte: todayStart },
+      endTime: { gt: new Date() },
     },
     orderBy: { startTime: "asc" },
   });

@@ -58,6 +58,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
   const initialTab = searchParams.get("tab") || "overview";
   const [activeTab, setActiveTab] = useState(initialTab);
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [selectedAppointment, setSelectedAppointment] = useState<AppointmentRecord | null>(null);
   const [labReports, setLabReports] = useState<LabAnalysisResult[]>(initialLabReports);
 
   useEffect(() => {
@@ -551,7 +552,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => setViewMode("cards")}
+                          onClick={() => setSelectedAppointment(apt)}
                           className="flex-1 h-8 text-xs border-emerald-700/40 text-emerald-400"
                         >
                           Details
@@ -645,7 +646,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => setViewMode("cards")}
+                                onClick={() => setSelectedAppointment(apt)}
                                 className="h-7 text-xs border-emerald-700/40 text-emerald-400 hover:bg-emerald-950/40"
                               >
                                 Details
@@ -665,6 +666,17 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
                 <AppointmentCard key={apt.id} appointment={apt} userRole="PATIENT" />
               ))}
             </div>
+          )}
+          {selectedAppointment && (
+            <AppointmentCard
+              appointment={selectedAppointment}
+              userRole="PATIENT"
+              displayCard={false}
+              open
+              onOpenChange={(open) => {
+                if (!open) setSelectedAppointment(null);
+              }}
+            />
           )}
         </TabsContent>
 

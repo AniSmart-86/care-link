@@ -3,7 +3,7 @@
 import crypto from "crypto";
 import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { addDays, addMinutes, endOfDay, format, isBefore } from "date-fns";
+import { addMinutes, format, isBefore } from "date-fns";
 import { Vonage } from "@vonage/server-sdk";
 import { Auth } from "@vonage/auth";
 import { MediaMode } from "@vonage/video";
@@ -62,40 +62,42 @@ export async function getAvailableTimeSlots(doctorId: string) {
   });
   if (!doctor) throw new Error("Doctor not found or not verified");
 
-  const availability = await db.availability.findFirst({
-    where: { doctorId: doctor.id, status: "AVAILABLE" },
+  const now = new Date();
+  const availability = await db.availability.findMany({
+    where: {
+      doctorId: doctor.id,
+      status: "AVAILABLE",
+      endTime: { gt: now },
+    },
+    orderBy: { startTime: "asc" },
   });
-  if (!availability) {
+  if (availability.length === 0) {
     return { days: [] };
   }
-
-  const now = new Date();
-  const days = [now, addDays(now, 1), addDays(now, 2), addDays(now, 3)];
-  const lastDay = endOfDay(days[3]);
 
   const existingAppointments = await db.appointment.findMany({
     where: {
       doctorId: doctor.id,
       status: "SCHEDULED",
       isPaid: true,
-      startTime: { lte: lastDay },
+      startTime: { lt: availability[availability.length - 1].endTime },
+      endTime: { gt: now },
     },
+    select: { startTime: true, endTime: true },
   });
 
-  const availabilitySlotsByDay: Record<string, AvailabilitySlot[]> = {};
+  const availabilitySlotsByDay = new Map<string, AvailabilitySlot[]>();
+  for (const range of availability) {
+    if (
+      range.startTime.getMinutes() % 30 !== 0 ||
+      range.endTime.getMinutes() % 30 !== 0 ||
+      (range.endTime.getTime() - range.startTime.getTime()) % (30 * 60 * 1000) !== 0
+    ) {
+      continue;
+    }
 
-  for (const day of days) {
-    const dayString = format(day, "yyyy-MM-dd");
-    availabilitySlotsByDay[dayString] = [];
-
-    const availabilityStart = new Date(availability.startTime);
-    const availabilityEnd = new Date(availability.endTime);
-
-    availabilityStart.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
-    availabilityEnd.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
-
-    let current = new Date(availabilityStart);
-    const end = new Date(availabilityEnd);
+    let current = new Date(range.startTime);
+    const end = new Date(range.endTime);
 
     while (isBefore(addMinutes(current, 30), end) || +addMinutes(current, 30) === +end) {
       const next = addMinutes(current, 30);
@@ -116,19 +118,24 @@ export async function getAvailableTimeSlots(doctorId: string) {
       });
 
       if (!overlaps) {
-        availabilitySlotsByDay[dayString].push({
-          startTime: current,
-          endTime: next,
-          formatted: `${format(current, "h:mm a")} - ${format(next, "h:mm a")}`,
-          day: format(current, "EEEE, MMM d"),
-        });
+        const date = format(current, "yyyy-MM-dd");
+        const daySlots = availabilitySlotsByDay.get(date) || [];
+        if (!daySlots.some((slot) => +slot.startTime === +current)) {
+          daySlots.push({
+            startTime: current,
+            endTime: next,
+            formatted: `${format(current, "h:mm a")} - ${format(next, "h:mm a")}`,
+            day: format(current, "EEEE, MMM d"),
+          });
+          availabilitySlotsByDay.set(date, daySlots);
+        }
       }
 
       current = next;
     }
   }
 
-  const daysOut = Object.entries(availabilitySlotsByDay).map(([date, slots]) => ({
+  const daysOut = Array.from(availabilitySlotsByDay.entries()).map(([date, slots]) => ({
     date,
     displayDate: slots.length > 0 ? slots[0].day : format(new Date(date), "EEEE, MMM d"),
     slots,
@@ -148,11 +155,31 @@ export async function bookAppointment(formData: FormData) {
   const startTime = getDate(formData, "startTime");
   const endTime = getDate(formData, "endTime");
   const patientDescription = getOptionalString(formData, "description");
+  if (
+    startTime <= new Date() ||
+    startTime.getMinutes() % 30 !== 0 ||
+    endTime.getMinutes() % 30 !== 0 ||
+    endTime.getTime() - startTime.getTime() !== 30 * 60 * 1000
+  ) {
+    throw new Error("Please select a valid future 30-minute appointment slot.");
+  }
 
   const doctor = await db.user.findUnique({
     where: { id: doctorId, role: "DOCTOR", verificationStatus: "VERIFIED" },
   });
   if (!doctor) throw new Error("Doctor not found or not verified");
+
+  const availability = await db.availability.findFirst({
+    where: {
+      doctorId: doctor.id,
+      status: "AVAILABLE",
+      startTime: { lte: startTime },
+      endTime: { gte: endTime },
+    },
+  });
+  if (!availability) {
+    throw new Error("This time is no longer available. Please choose another slot.");
+  }
 
   const consultationFee = Number(doctor.consultationFee || 15000);
   const paystackKey = process.env.PAYSTACK_SECRET_KEY;
@@ -165,10 +192,8 @@ export async function bookAppointment(formData: FormData) {
       doctorId,
       status: "SCHEDULED",
       isPaid: true,
-      OR: [
-        { startTime: { lte: startTime }, endTime: { gte: startTime } },
-        { startTime: { lte: endTime }, endTime: { gte: endTime } },
-      ],
+      startTime: { lt: endTime },
+      endTime: { gt: startTime },
     },
   });
   if (overlapping) throw new Error("This time slot is already booked by another patient");

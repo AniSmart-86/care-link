@@ -170,7 +170,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
           onAnalysisSaved(res.data);
         }
       } else {
-        toast.error(res.message || "Analysis failed.");
+        toast.error("Analysis failed.");
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Error analyzing lab result.");
@@ -346,7 +346,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
             {/* Quick Example Chips */}
             <div className="space-y-1.5">
               <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-emerald-400" /> Or try a sample lab panel:
+                 Or try a sample lab panel:
               </p>
               <div className="flex flex-wrap gap-2">
                 {SAMPLE_REPORTS.map((sample, idx) => (
@@ -354,7 +354,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
                     key={idx}
                     type="button"
                     onClick={() => applySample(sample)}
-                    className="px-2.5 py-1 rounded-md bg-muted/40 hover:bg-emerald-950/60 border border-emerald-900/30 text-[11px] text-gray-300 hover:text-emerald-300 transition-colors"
+                    className="px-2.5 py-1 rounded-md bg-emerald-300 hover:bg-emerald-950/60 border border-emerald-900/30 text-[11px] text-gray-300  transition-colors"
                   >
                     {sample.label}
                   </button>
