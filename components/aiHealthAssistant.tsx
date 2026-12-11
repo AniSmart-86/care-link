@@ -159,7 +159,7 @@ export const AiHealthAssistant: React.FC = () => {
         </CardHeader>
 
         {/* Social Chat Feed */}
-        <CardContent className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-4 bg-slate-900/75">
+        <CardContent className="flex-1 p-3 h-full sm:p-5 space-y-4 bg-slate-900/75">
           {/* Date pill */}
           <div className="flex justify-center">
             <span className="px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700/70 text-[11px] font-medium text-slate-300">
