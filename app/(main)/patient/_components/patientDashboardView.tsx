@@ -25,7 +25,6 @@ import {
   Pill,
   Plus,
   Receipt,
-  Sparkles,
   Stethoscope,
   Table as TableIcon,
   User,
@@ -121,9 +120,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
                 <h1 className="text-xl sm:text-3xl font-extrabold text-white truncate">
                   Welcome, {user.name || "Patient"}
                 </h1>
-                <Badge className="bg-emerald-900/60 text-emerald-300 border border-emerald-700/40 text-[10px]">
-                  Patient Portal
-                </Badge>
+              
               </div>
               <p className="text-muted-foreground text-xs sm:text-sm mt-1">
                 Analyze lab results, manage printable health histories, verify drugs, and book specialists.
@@ -221,7 +218,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
               value="overview"
               className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
             >
-              <Sparkles className="h-4 w-4" />
+          
               <span>Overview</span>
             </TabsTrigger>
 
