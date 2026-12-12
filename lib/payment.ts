@@ -13,7 +13,7 @@ export async function confirmAppointmentPayment(
   paidAmountKobo: number
 ): Promise<PaymentConfirmationResult> {
   if (!reference || !Number.isSafeInteger(paidAmountKobo) || paidAmountKobo <= 0) {
-    return { success: false, message: "Invalid payment reference or amount." };
+    return { success: false, message: "Invalid payment reference or amount. Try again" };
   }
 
   const appointment = await db.appointment.findUnique({
@@ -23,7 +23,7 @@ export async function confirmAppointmentPayment(
       doctor: true,
     },
   });
-
+ 
   if (!appointment) {
     return { success: false, message: "Appointment not found for this payment reference." };
   }
