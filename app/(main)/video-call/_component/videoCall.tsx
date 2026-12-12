@@ -83,6 +83,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({
   // Video session states
   const [isLoading, setIsLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const [remoteParticipantJoined, setRemoteParticipantJoined] = useState(false);
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
@@ -145,7 +146,9 @@ export const VideoCall: React.FC<VideoCallProps> = ({
 
   const handleScriptLoad = () => {
     if (!window.OT) {
-      toast.error("Failed to load video communication engine");
+      const message = "Video communication engine did not initialize. Please refresh and try again.";
+      setConnectionError(message);
+      toast.error(message);
       setIsLoading(false);
       return;
     }
@@ -154,12 +157,15 @@ export const VideoCall: React.FC<VideoCallProps> = ({
 
   const initializeSession = () => {
     if (!sessionId || !token || !appId || !window.OT) {
-      toast.error("Missing video session credentials");
+      const message = "Video credentials are missing. Check the appointment link and Vonage configuration.";
+      setConnectionError(message);
+      toast.error(message);
       setIsLoading(false);
       return;
     }
 
     try {
+      setConnectionError(null);
       const session = window.OT.initSession(appId, sessionId);
       sessionRef.current = session;
 
@@ -190,6 +196,7 @@ export const VideoCall: React.FC<VideoCallProps> = ({
       session.on("sessionConnected", () => {
         setIsConnected(true);
         setIsLoading(false);
+        setConnectionError(null);
 
         if (!window.OT) return;
         const publisher = window.OT.initPublisher(
@@ -204,11 +211,18 @@ export const VideoCall: React.FC<VideoCallProps> = ({
           (error) => {
             if (error) {
               console.error("Publisher error:", error);
-              toast.error("Unable to access camera or microphone");
+              const message = error.message
+                ? `Unable to access camera or microphone: ${error.message}`
+                : "Unable to access camera or microphone. Check your browser permissions.";
+              setConnectionError(message);
+              toast.error(message);
             } else if (sessionRef.current && publisherRef.current) {
               sessionRef.current.publish(publisherRef.current, (pubErr) => {
                 if (pubErr) {
                   console.error("Publishing error:", pubErr);
+                  const message = pubErr.message || "Unable to publish your audio and video.";
+                  setConnectionError(message);
+                  toast.error(message);
                 }
               });
             }
@@ -224,16 +238,21 @@ export const VideoCall: React.FC<VideoCallProps> = ({
       session.connect(token, (error) => {
         if (error) {
           console.error("Connection error:", error);
-          toast.error("Failed to connect to consultation session");
+          const message = error.message
+            ? `Failed to connect to the consultation session: ${error.message}`
+            : "Failed to connect to the consultation session. Check your internet connection and try again.";
+          setConnectionError(message);
+          toast.error(message);
           setIsLoading(false);
         }
       });
     } catch (err: unknown) {
       console.error("Session init failed:", err);
-      toast.error(
+      const message =
         "Failed to initialize video call: " +
-          (err instanceof Error ? err.message : "Unknown error")
-      );
+        (err instanceof Error ? err.message : "Unknown error");
+      setConnectionError(message);
+      toast.error(message);
       setIsLoading(false);
     }
   };
@@ -392,7 +411,9 @@ export const VideoCall: React.FC<VideoCallProps> = ({
         src="https://unpkg.com/@vonage/client-sdk-video@latest/dist/js/opentok.js"
         onLoad={handleScriptLoad}
         onError={() => {
-          toast.error("Failed to load OpenTok video libraries");
+          const message = "Failed to load the video communication engine. Check your internet connection and refresh.";
+          setConnectionError(message);
+          toast.error(message);
           setIsLoading(false);
         }}
       />
@@ -469,6 +490,27 @@ export const VideoCall: React.FC<VideoCallProps> = ({
         <div className="relative flex-1 flex overflow-hidden">
           {/* Main Stage Viewport */}
           <main className="relative flex-1 h-full w-full bg-slate-950 overflow-hidden">
+            {connectionError && (
+              <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950 p-4">
+                <div className="w-full max-w-lg space-y-4 rounded-2xl border border-red-900/40 bg-slate-900 p-6 text-center">
+                  <AlertCircle className="mx-auto h-10 w-10 text-red-400" />
+                  <h2 className="text-lg font-bold text-white">Unable to connect</h2>
+                  <p className="break-words text-sm text-muted-foreground">{connectionError}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Confirm the Vonage application ID and private key are configured, and allow camera and microphone access.
+                  </p>
+                  <Button
+                    onClick={() =>
+                      router.push(currentUserRole === "DOCTOR" ? "/doctor" : "/patient")
+                    }
+                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    Back to Dashboard
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {/* Loading state before session connection */}
             {isLoading && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/90 z-10 space-y-4">

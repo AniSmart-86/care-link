@@ -18,29 +18,27 @@ type AvailabilitySlot = {
 };
 
 function getVonageClient() {
-  if (!env.VONAGE_APPLICATION_ID || !env.VONAGE_PRIVATE_KEY) return null;
-  try {
-    const credentials = new Auth({
-      applicationId: env.VONAGE_APPLICATION_ID,
-      privateKey: env.VONAGE_PRIVATE_KEY,
-    });
-    return new Vonage(credentials, {});
-  } catch {
-    return null;
+  if (!env.VONAGE_APPLICATION_ID || !env.VONAGE_PRIVATE_KEY) {
+    throw new Error(
+      "Video calling is not configured. Set NEXT_PUBLIC_VONAGE_APPLICATION_ID and VONAGE_PRIVATE_KEY."
+    );
   }
+
+  const credentials = new Auth({
+    applicationId: env.VONAGE_APPLICATION_ID,
+    privateKey: env.VONAGE_PRIVATE_KEY.replace(/\\n/g, "\n"),
+  });
+  return new Vonage(credentials, {});
 }
 
 async function createVideoSession(): Promise<string> {
   const vonage = getVonageClient();
-  if (!vonage) {
-    return `ndulinka-room-${crypto.randomBytes(8).toString("hex")}`;
-  }
   try {
     const session = await vonage.video.createSession({ mediaMode: MediaMode.ROUTED });
     return session.sessionId;
   } catch (err) {
-    console.warn("Vonage createSession failed, using fallback session id:", err);
-    return `ndulinka-room-${crypto.randomBytes(8).toString("hex")}`;
+    console.error("Vonage createSession failed:", err);
+    throw new Error("Unable to create the video room. Please try again or contact support.");
   }
 }
 
@@ -278,29 +276,42 @@ export async function generateVideoSession(formData: FormData) {
   const end = new Date(appointment.endTime);
   const expireTime = Math.floor(end.getTime() / 1000) + 60 * 60;
 
-  const vonage = getVonageClient();
-  let token = `demo-token-${crypto.randomBytes(12).toString("hex")}`;
-
-  if (vonage && appointment.videoSessionId) {
-    const connectionData = JSON.stringify({
-      name: user.name ?? "",
-      role: user.role,
-      userId: user.id,
+  let sessionId = appointment.videoSessionId;
+  if (!sessionId || sessionId.startsWith("ndulinka-room-")) {
+    const newSessionId = await createVideoSession();
+    const replacedSession = await db.appointment.updateMany({
+      where: {
+        id: appointment.id,
+        videoSessionId: appointment.videoSessionId,
+      },
+      data: { videoSessionId: newSessionId },
     });
-
-    token = vonage.video.generateClientToken(appointment.videoSessionId, {
-      role: "publisher",
-      expireTime,
-      data: connectionData,
-    });
+    sessionId =
+      replacedSession.count === 1
+        ? newSessionId
+        : (await db.appointment.findUniqueOrThrow({ where: { id: appointment.id } }))
+            .videoSessionId;
   }
+  if (!sessionId) throw new Error("Unable to create a video room for this appointment.");
+
+  const vonage = getVonageClient();
+  const connectionData = JSON.stringify({
+    name: user.name ?? "",
+    role: user.role,
+    userId: user.id,
+  });
+  const token = vonage.video.generateClientToken(sessionId, {
+    role: "publisher",
+    expireTime,
+    data: connectionData,
+  });
 
   await db.appointment.update({
     where: { id: appointmentId },
     data: { videoSessionToken: token },
   });
 
-  return { success: true, videoSessionId: appointment.videoSessionId, token };
+  return { success: true, videoSessionId: sessionId, token };
 }
 
 export async function getAppointmentDetails(appointmentId: string) {

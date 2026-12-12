@@ -363,7 +363,7 @@ const AppointmentCard: React.FC<Props> = ({
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground uppercase">{otherPartyLabel}</p>
-                <p className="text-white font-semibold break-words">
+                <p className="text-white font-semibold wrap-break-word">
                   {userRole === "DOCTOR" ? otherParty?.name : `Dr. ${otherParty?.name}`}
                 </p>
                 <p className="text-xs text-emerald-400 break-all">

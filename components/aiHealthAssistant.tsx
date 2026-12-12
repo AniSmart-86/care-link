@@ -121,7 +121,7 @@ export const AiHealthAssistant: React.FC = () => {
 
   return (
     <div className="w-full">
-      <Card className="border border-emerald-500/30 bg-slate-950 shadow-2xl rounded-2xl overflow-hidden flex flex-col h-[75vh] min-h-135 max-h-205">
+      <Card className="w-full min-h-0 border border-emerald-500/30 bg-slate-950 shadow-2xl rounded-2xl overflow-hidden flex flex-col h-[calc(100dvh-13rem)] min-h-[25rem] max-h-[48rem] sm:h-[75vh] sm:min-h-[34rem] sm:max-h-[51rem]">
         {/* Social Chat Header */}
         <CardHeader className="py-3.5 px-4 sm:px-6 border-b border-slate-800 bg-slate-900/95 shrink-0">
           <div className="flex items-center justify-between gap-3">
@@ -159,7 +159,7 @@ export const AiHealthAssistant: React.FC = () => {
         </CardHeader>
 
         {/* Social Chat Feed */}
-        <CardContent className="flex-1 overflow-y-auto p-3 h-full sm:p-5 space-y-4 bg-slate-900/75">
+        <CardContent className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 space-y-4 bg-slate-900/75">
           {/* Date pill */}
           <div className="flex justify-center">
             <span className="px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700/70 text-[11px] font-medium text-slate-300">
@@ -172,8 +172,10 @@ export const AiHealthAssistant: React.FC = () => {
             return (
               <div
                 key={msg.id}
-                className={`flex items-end gap-2.5 max-w-[100%] sm:max-w-[80%] ${
-                  isUser ? "ml-auto flex-row-reverse" : "mr-auto"
+                className={`flex items-end gap-2.5 min-w-0 ${
+                  isUser
+                    ? "ml-auto max-w-[92%] flex-row-reverse sm:max-w-[76%]"
+                    : "mr-auto w-full sm:max-w-[84%]"
                 }`}
               >
                 {/* Avatar */}
@@ -196,7 +198,7 @@ export const AiHealthAssistant: React.FC = () => {
                 </div>
 
                 {/* Bubble + Structured Card */}
-                <div className={`space-y-2 min-w-0 ${isUser ? "items-end" : "items-start"} flex flex-col`}>
+                <div className={`flex min-w-0 flex-col space-y-2 ${isUser ? "items-end max-w-full" : "items-start w-full"}`}>
                   {!isUser && (
                     <span className="text-[11px] font-medium text-slate-400 px-1">
                       NduLinka AI
@@ -204,7 +206,7 @@ export const AiHealthAssistant: React.FC = () => {
                   )}
 
                   <div
-                    className={`px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-md ${
+                    className={`max-w-full px-3.5 py-3 sm:px-4 rounded-2xl text-sm leading-relaxed shadow-md break-words ${
                       isUser
                         ? "bg-emerald-600 text-white rounded-br-xs"
                         : msg.isError
@@ -225,11 +227,11 @@ export const AiHealthAssistant: React.FC = () => {
 
                   {/* Structured Analysis Card */}
                   {msg.analysis && (
-                    <div className="w-full p-4 rounded-2xl border border-emerald-500/35 bg-slate-800/95 space-y-3.5 shadow-xl">
+                    <div className="w-full min-w-0 p-3 sm:p-4 rounded-2xl border border-emerald-500/35 bg-slate-800/95 space-y-3.5 shadow-xl text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2.5">
                         <div className="flex items-center gap-2">
                           <HeartPulse className="h-4 w-4 text-emerald-400" />
-                          <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                          <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-300">
                             Recommended Specialty
                           </span>
                         </div>
@@ -280,7 +282,7 @@ export const AiHealthAssistant: React.FC = () => {
                           </p>
                           <ul className="space-y-1.5">
                             {msg.analysis.recommendedActions.map((act, i) => (
-                              <li key={i} className="text-xs text-slate-200 flex items-start gap-2">
+                              <li key={i} className="text-sm text-slate-200 flex items-start gap-2">
                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 mt-0.5 shrink-0" />
                                 <span>{act}</span>
                               </li>
@@ -364,11 +366,11 @@ export const AiHealthAssistant: React.FC = () => {
         </CardContent>
 
         {/* Quick Suggestion Chips */}
-        <div className="px-4 py-2.5 bg-slate-950 border-t border-slate-800 shrink-0 mt-20">
+        <div className="px-3 sm:px-4 py-2.5 bg-slate-950 border-t border-slate-800 shrink-0">
           <p className="text-[11px] font-bold text-slate-400 mb-1.5 flex items-center gap-1">
             Quick symptoms:
           </p>
-          <div className="flex gap-2 overflow-x-auto pb-1 text-xs scrollbar-none">
+          <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 text-xs scrollbar-none">
             {QUICK_PROMPTS.map((prompt, idx) => (
               <button
                 key={idx}
@@ -384,7 +386,7 @@ export const AiHealthAssistant: React.FC = () => {
         </div>
 
         {/* Social Chat Composer */}
-        <div className="p-3 sm:p-4 bg-slate-950 border-t border-slate-800 shrink-0">
+        <div className="p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950 border-t border-slate-800 shrink-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
