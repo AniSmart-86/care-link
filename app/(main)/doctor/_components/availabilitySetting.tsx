@@ -56,16 +56,8 @@ const AvailabilitySetting: React.FC<AvailabilitySettingProps> = ({ slots }) => {
 
     const startDate = new Date(`${selectedDate}T${startTime}:00`);
     const endDate = new Date(`${selectedDate}T${endTime}:00`);
-    const duration = (endDate.getTime() - startDate.getTime()) / 60000;
-    if (
-      startDate <= new Date() ||
-      startDate >= endDate ||
-      startDate.getMinutes() % 30 !== 0 ||
-      endDate.getMinutes() % 30 !== 0 ||
-      duration < 30 ||
-      duration % 30 !== 0
-    ) {
-      toast.error("Choose a future time range using 30-minute increments.");
+    if (startDate <= new Date() || startDate >= endDate) {
+      toast.error("Choose a future date and an end time after the start time.");
       return;
     }
 
@@ -208,8 +200,8 @@ const AvailabilitySetting: React.FC<AvailabilitySettingProps> = ({ slots }) => {
           >
             <h3 className="text-lg font-bold text-white">Add dates and times</h3>
             <p className="text-xs text-muted-foreground">
-              Add one or more future date ranges. Patients will see available
-              30-minute appointments within each range.
+              Add one or more future date ranges. Each range will be shown to
+              patients exactly as you set it.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -230,7 +222,7 @@ const AvailabilitySetting: React.FC<AvailabilitySettingProps> = ({ slots }) => {
                 <Input
                   id="startTime"
                   type="time"
-                  step={1800}
+                  step={60}
                   value={startTime}
                   onChange={(event) => setStartTime(event.target.value)}
                   required
@@ -242,7 +234,7 @@ const AvailabilitySetting: React.FC<AvailabilitySettingProps> = ({ slots }) => {
                 <Input
                   id="endTime"
                   type="time"
-                  step={1800}
+                  step={60}
                   value={endTime}
                   onChange={(event) => setEndTime(event.target.value)}
                   required
@@ -331,9 +323,9 @@ const AvailabilitySetting: React.FC<AvailabilitySettingProps> = ({ slots }) => {
             How It Works
           </h4>
           <p className="text-xs text-muted-foreground">
-            Each range is saved only for the date you choose. Patients can book
-            30-minute slots in available ranges. Existing paid appointments
-            remain protected when you update your schedule.
+            Each range is saved and offered to patients exactly as entered,
+            without adding or splitting time. Existing paid appointments remain
+            protected when you update your schedule.
           </p>
         </div>
       </CardContent>

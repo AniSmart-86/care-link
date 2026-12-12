@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import AppointmentCard from "@/components/appointmentCard";
+import JoinAppointmentButton from "@/components/joinAppointmentButton";
 import AvailabilitySetting from "./availabilitySetting";
 import {
   ArrowDownToLine,
@@ -71,6 +72,7 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
 }) => {
   const router = useRouter();
   const [filter, setFilter] = useState<"ALL" | "UPCOMING" | "COMPLETED" | "CANCELED">("UPCOMING");
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [selectedAppointment, setSelectedAppointment] = useState<AppointmentRecord | null>(null);
 
@@ -85,6 +87,11 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
 
   const breakdown = calculateWithdrawalBreakdown(Number(withdrawAmount) || 0);
 
+  useEffect(() => {
+    const interval = setInterval(() => setClockNow(Date.now()), 15_000);
+    return () => clearInterval(interval);
+  }, []);
+
   const upcomingAppointments = appointments.filter(
     (a) => a.status === "SCHEDULED" && new Date(a.endTime) >= new Date()
   );
@@ -93,10 +100,9 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
   );
 
   const activeNow = upcomingAppointments.find((a) => {
-    const now = new Date().getTime();
     const start = new Date(a.startTime).getTime();
     const end = new Date(a.endTime).getTime();
-    return now >= start - 15 * 60 * 1000 && now <= end;
+    return clockNow >= start - 5 * 60 * 1000 && clockNow <= end;
   });
 
   const filteredAppointments = appointments.filter((a) => {
@@ -230,7 +236,9 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
                 <Video className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-base sm:text-lg font-bold text-white">Patient Consultation Live</h3>
+                <h3 className="text-base sm:text-lg font-bold text-white">
+                  Consultation {clockNow < new Date(activeNow.startTime).getTime() ? "Starting Soon" : "Live"}
+                </h3>
                 <p className="text-xs sm:text-sm text-gray-300">
                   Patient: <strong>{activeNow.patient?.name}</strong> •{" "}
                   {format(new Date(activeNow.startTime), "h:mm a")}
@@ -238,14 +246,11 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
               </div>
             </div>
 
-            <Button asChild size="sm" className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-black font-bold h-10 px-5">
-              <Link
-                href={`/video-call?sessionId=${activeNow.videoSessionId}&token=${activeNow.videoSessionToken}&appointmentId=${activeNow.id}`}
-              >
-                <Video className="h-4 w-4 mr-2" />
-                Join Video Room
-              </Link>
-            </Button>
+            <JoinAppointmentButton
+              appointmentId={activeNow.id}
+              label="Join Video Room"
+              className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-black font-bold h-10 px-5"
+            />
           </CardContent>
         </Card>
       )}

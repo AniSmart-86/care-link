@@ -40,21 +40,14 @@ export async function setAvailabilitySlots(formData: FormData) {
 
     const startTime = new Date(item.startTime);
     const endTime = new Date(item.endTime);
-    const durationMinutes = (endTime.getTime() - startTime.getTime()) / 60000;
     if (isNaN(startTime.getTime()) || isNaN(endTime.getTime())) {
       throw new Error("Invalid date or time provided.");
     }
     if (startTime <= now) {
       throw new Error("Availability must start in the future.");
     }
-    if (
-      startTime >= endTime ||
-      startTime.getMinutes() % 30 !== 0 ||
-      endTime.getMinutes() % 30 !== 0 ||
-      durationMinutes < 30 ||
-      durationMinutes % 30 !== 0
-    ) {
-      throw new Error("Availability must use valid 30-minute time blocks.");
+    if (startTime >= endTime) {
+      throw new Error("Start time must be before end time.");
     }
     parsedSlots.push({ startTime, endTime });
   }

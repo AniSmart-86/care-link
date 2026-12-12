@@ -166,14 +166,14 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
                 <div className="flex items-center text-sm text-muted-foreground">
                   <Calendar className="h-4 w-4 text-emerald-400 mr-2" />
                   <span>
-                    <strong className="text-white">{totalSlots}</strong> time slots open over the next 4 days
+                    <strong className="text-white">{totalSlots}</strong> appointment times available
                   </span>
                 </div>
               ) : (
                 <Alert className="bg-muted/30 border-amber-800/40">
                   <AlertCircle className="h-4 w-4 text-amber-400" />
                   <AlertDescription className="text-xs text-muted-foreground">
-                    No available slots for the next 4 days. Please check back later or choose another specialist.
+                    No available appointment times. Please check back later or choose another specialist.
                   </AlertDescription>
                 </Alert>
               )}
@@ -214,7 +214,7 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
                     <Calendar className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
                     <h3 className="text-base font-medium text-white mb-1">No available slots</h3>
                     <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                      This doctor doesn&apos;t have open slots for the next 4 days.
+                      This doctor doesn&apos;t have any available appointment times.
                     </p>
                   </div>
                 )}

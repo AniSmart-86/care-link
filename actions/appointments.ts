@@ -3,7 +3,7 @@
 import crypto from "crypto";
 import db from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { addMinutes, format, isBefore } from "date-fns";
+import { format } from "date-fns";
 import { Vonage } from "@vonage/server-sdk";
 import { Auth } from "@vonage/auth";
 import { MediaMode } from "@vonage/video";
@@ -86,51 +86,25 @@ export async function getAvailableTimeSlots(doctorId: string) {
 
   const availabilitySlotsByDay = new Map<string, AvailabilitySlot[]>();
   for (const range of availability) {
-    if (
-      range.startTime.getMinutes() % 30 !== 0 ||
-      range.endTime.getMinutes() % 30 !== 0 ||
-      (range.endTime.getTime() - range.startTime.getTime()) % (30 * 60 * 1000) !== 0
-    ) {
+    if (range.startTime <= now) {
       continue;
     }
 
-    let current = new Date(range.startTime);
-    const end = new Date(range.endTime);
+    const overlaps = existingAppointments.some(
+      (appointment) =>
+        range.startTime < appointment.endTime && range.endTime > appointment.startTime
+    );
+    if (overlaps) continue;
 
-    while (isBefore(addMinutes(current, 30), end) || +addMinutes(current, 30) === +end) {
-      const next = addMinutes(current, 30);
-
-      if (isBefore(current, now)) {
-        current = next;
-        continue;
-      }
-
-      const overlaps = existingAppointments.some((a) => {
-        const aStart = new Date(a.startTime);
-        const aEnd = new Date(a.endTime);
-        return (
-          (current >= aStart && current < aEnd) ||
-          (next > aStart && next <= aEnd) ||
-          (current <= aStart && next >= aEnd)
-        );
-      });
-
-      if (!overlaps) {
-        const date = format(current, "yyyy-MM-dd");
-        const daySlots = availabilitySlotsByDay.get(date) || [];
-        if (!daySlots.some((slot) => +slot.startTime === +current)) {
-          daySlots.push({
-            startTime: current,
-            endTime: next,
-            formatted: `${format(current, "h:mm a")} - ${format(next, "h:mm a")}`,
-            day: format(current, "EEEE, MMM d"),
-          });
-          availabilitySlotsByDay.set(date, daySlots);
-        }
-      }
-
-      current = next;
-    }
+    const date = format(range.startTime, "yyyy-MM-dd");
+    const daySlots = availabilitySlotsByDay.get(date) || [];
+    daySlots.push({
+      startTime: range.startTime,
+      endTime: range.endTime,
+      formatted: `${format(range.startTime, "h:mm a")} - ${format(range.endTime, "h:mm a")}`,
+      day: format(range.startTime, "EEEE, MMM d"),
+    });
+    availabilitySlotsByDay.set(date, daySlots);
   }
 
   const daysOut = Array.from(availabilitySlotsByDay.entries()).map(([date, slots]) => ({
@@ -153,13 +127,8 @@ export async function bookAppointment(formData: FormData) {
   const startTime = getDate(formData, "startTime");
   const endTime = getDate(formData, "endTime");
   const patientDescription = getOptionalString(formData, "description");
-  if (
-    startTime <= new Date() ||
-    startTime.getMinutes() % 30 !== 0 ||
-    endTime.getMinutes() % 30 !== 0 ||
-    endTime.getTime() - startTime.getTime() !== 30 * 60 * 1000
-  ) {
-    throw new Error("Please select a valid future 30-minute appointment slot.");
+  if (startTime <= new Date() || startTime >= endTime) {
+    throw new Error("Please select a valid future appointment time.");
   }
 
   const doctor = await db.user.findUnique({
@@ -171,8 +140,8 @@ export async function bookAppointment(formData: FormData) {
     where: {
       doctorId: doctor.id,
       status: "AVAILABLE",
-      startTime: { lte: startTime },
-      endTime: { gte: endTime },
+      startTime,
+      endTime,
     },
   });
   if (!availability) {
@@ -271,7 +240,7 @@ export async function generateVideoSession(formData: FormData) {
   const now = new Date();
   const appointmentTime = new Date(appointment.startTime);
   const diffMin = (appointmentTime.getTime() - now.getTime()) / 60000;
-  if (diffMin > 30) throw new Error("The call will be available 30 minutes before the scheduled time");
+  if (diffMin > 5) throw new Error("The call will be available 5 minutes before the scheduled time");
 
   const end = new Date(appointment.endTime);
   const expireTime = Math.floor(end.getTime() / 1000) + 60 * 60;

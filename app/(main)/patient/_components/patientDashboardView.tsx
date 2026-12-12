@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import AppointmentCard from "@/components/appointmentCard";
+import JoinAppointmentButton from "@/components/joinAppointmentButton";
 import DrugVerification from "@/components/drugVerification";
 import AiHealthAssistant from "@/components/aiHealthAssistant";
 import LabTestAnalyzer from "@/components/labTestAnalyzer";
@@ -57,6 +58,7 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
   const router = useRouter();
   const initialTab = searchParams.get("tab") || "overview";
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [selectedAppointment, setSelectedAppointment] = useState<AppointmentRecord | null>(null);
   const [labReports, setLabReports] = useState<LabAnalysisResult[]>(initialLabReports);
@@ -71,6 +73,11 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
   useEffect(() => {
     setLabReports(initialLabReports);
   }, [initialLabReports]);
+
+  useEffect(() => {
+    const interval = setInterval(() => setClockNow(Date.now()), 15_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleTabChange = (value: string) => {
     setActiveTab(value);
@@ -92,10 +99,9 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
     .reduce((sum, a) => sum + Number(a.amountPaid || 0), 0);
 
   const activeNow = upcomingAppointments.find((a) => {
-    const now = new Date().getTime();
     const start = new Date(a.startTime).getTime();
     const end = new Date(a.endTime).getTime();
-    return now >= start - 15 * 60 * 1000 && now <= end;
+    return clockNow >= start - 5 * 60 * 1000 && clockNow <= end;
   });
 
   return (
@@ -186,27 +192,23 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
               </div>
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                  Live Consultation Ready
-                  <Badge className="bg-emerald-600 text-white text-[10px]">Live</Badge>
+                  Consultation {clockNow < new Date(activeNow.startTime).getTime() ? "Starting Soon" : "Ready"}
+                  <Badge className="bg-emerald-600 text-white text-[10px]">
+                    {clockNow < new Date(activeNow.startTime).getTime() ? "Starting soon" : "Live"}
+                  </Badge>
                 </h3>
                 <p className="text-xs sm:text-sm text-gray-300">
-                  Dr. {activeNow.doctor?.name || "Specialist"} ({activeNow.doctor?.specialty}) is waiting.
+                  Dr. {activeNow.doctor?.name || "Specialist"} ({activeNow.doctor?.specialty}) •{" "}
+                  {format(new Date(activeNow.startTime), "h:mm a")}
                 </p>
               </div>
             </div>
 
-            <Button
-              asChild
-              size="sm"
+            <JoinAppointmentButton
+              appointmentId={activeNow.id}
+              label="Join Video Call"
               className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-600 text-black font-bold h-10 px-5"
-            >
-              <Link
-                href={`/video-call?sessionId=${activeNow.videoSessionId}&token=${activeNow.videoSessionToken}&appointmentId=${activeNow.id}`}
-              >
-                <Video className="h-4 w-4 mr-2" />
-                Join Video Call
-              </Link>
-            </Button>
+            />
           </CardContent>
         </Card>
       )}

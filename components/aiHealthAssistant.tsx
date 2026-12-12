@@ -159,7 +159,7 @@ export const AiHealthAssistant: React.FC = () => {
         </CardHeader>
 
         {/* Social Chat Feed */}
-        <CardContent className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 space-y-4 bg-slate-900/75">
+        <CardContent className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain py-10 md:p-3 sm:p-5 space-y-4 bg-slate-900/75">
           {/* Date pill */}
           <div className="flex justify-center">
             <span className="px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700/70 text-[11px] font-medium text-slate-300">
@@ -206,7 +206,7 @@ export const AiHealthAssistant: React.FC = () => {
                   )}
 
                   <div
-                    className={`max-w-full px-3.5 py-3 sm:px-4 rounded-2xl text-sm leading-relaxed shadow-md break-words ${
+                    className={`max-w-full px-3.5 py-3 sm:px-4 rounded-2xl text-sm leading-relaxed shadow-md wrap-break-word ${
                       isUser
                         ? "bg-emerald-600 text-white rounded-br-xs"
                         : msg.isError
