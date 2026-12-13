@@ -38,6 +38,8 @@ model User {
 
   patientAppointments Appointment[]          @relation("PatientAppointments")
   doctorAppointments  Appointment[]          @relation("DoctorAppointments")
+  patientReviews     DoctorReview[]          @relation("PatientDoctorReviews")
+  doctorReviews      DoctorReview[]          @relation("DoctorReviews")
   availabilities      Availability[]
   transactions        FinancialTransaction[]
   withdrawals         WithdrawalRequest[]
@@ -106,6 +108,24 @@ model Appointment {
 
   availabilityId String?
   availability   Availability? @relation(fields: [availabilityId], references: [id])
+  review         DoctorReview?
+}
+
+model DoctorReview {
+  id            String      @id @default(uuid())
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  patientId     String
+  patient       User        @relation("PatientDoctorReviews", fields: [patientId], references: [id], onDelete: Cascade)
+  doctorId      String
+  doctor        User        @relation("DoctorReviews", fields: [doctorId], references: [id], onDelete: Cascade)
+  rating        Int
+  comment       String      @db.Text
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([doctorId, createdAt])
+  @@index([patientId])
 }
 
 enum AppointmentStatus {

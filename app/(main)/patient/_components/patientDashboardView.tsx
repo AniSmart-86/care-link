@@ -26,7 +26,9 @@ import {
   Pill,
   Plus,
   Receipt,
+  Settings,
   Stethoscope,
+  Star,
   Table as TableIcon,
   User,
   Video,
@@ -35,6 +37,8 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { formatNaira, type AppointmentRecord, type TransactionRecord } from "@/lib/types";
 import { LabAnalysisResult } from "@/actions/lab-analyzer";
+import DoctorReviewDialog from "@/components/doctorReviewDialog";
+import PatientSettings from "./patientSettings";
 
 interface PatientDashboardViewProps {
   user: {
@@ -89,6 +93,9 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
   );
   const pastAppointments = appointments.filter(
     (a) => a.status === "COMPLETED" || (a.status === "SCHEDULED" && new Date(a.endTime) < new Date())
+  );
+  const completedAppointments = appointments.filter(
+    (appointment) => appointment.status === "COMPLETED" && appointment.isPaid
   );
   const pendingRefundAppointments = appointments.filter(
     (a) => a.status === "CANCELED" && a.refundStatus === "PENDING"
@@ -276,6 +283,14 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
             >
               <Receipt className="h-4 w-4" />
               <span>Payments</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="settings"
+              className="flex items-center gap-1.5 py-2 px-3 sm:px-4 data-[state=active]:bg-emerald-600 data-[state=active]:text-white rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap"
+            >
+              <Settings className="h-4 w-4" />
+              <span>Settings</span>
             </TabsTrigger>
           </TabsList>
         </div>
@@ -487,6 +502,48 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
               </Button>
             </div>
           </div>
+
+          {completedAppointments.length > 0 && (
+            <Card className="border-emerald-900/30 bg-muted/20">
+              <CardHeader>
+                <CardTitle className="text-base font-bold text-white flex items-center gap-2">
+                  <Star className="h-4 w-4 text-emerald-400" />
+                  Review your completed consultations
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Your rating and feedback help other patients choose a doctor.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-2">
+                {completedAppointments.map((appointment) => (
+                  <div
+                    key={appointment.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-900/30 bg-background/50 p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">
+                        Dr. {appointment.doctor?.name || "Doctor"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {format(new Date(appointment.startTime), "MMM d, yyyy")}
+                      </p>
+                      {appointment.review && (
+                        <p className="mt-1 flex items-center gap-1 text-xs text-emerald-400">
+                          <Star className="h-3 w-3 fill-current" />
+                          {appointment.review.rating}/5 · Review submitted
+                        </p>
+                      )}
+                    </div>
+                    <DoctorReviewDialog
+                      appointmentId={appointment.id}
+                      doctorName={appointment.doctor?.name || "Doctor"}
+                      review={appointment.review}
+                    />
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
           {appointments.length === 0 ? (
             <Card className="border-emerald-900/30 bg-muted/10 p-8 text-center">
@@ -746,6 +803,10 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="settings">
+          <PatientSettings name={user.name} email={user.email} imageUrl={user.imageUrl} />
         </TabsContent>
       </Tabs>
     </div>

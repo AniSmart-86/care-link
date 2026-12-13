@@ -35,6 +35,14 @@ export interface DoctorSummary {
   totalEarnings?: number | null;
   availableBalance?: number | null;
   verificationStatus?: string | null;
+  averageRating?: number | null;
+  reviewCount?: number;
+  doctorReviews?: {
+    id: string;
+    rating: number;
+    comment: string;
+    createdAt: Date | string;
+  }[];
   createdAt: Date | string;
   doctorAppointments?: { id: string; status: string; amountPaid: number | null }[];
 }
@@ -110,6 +118,11 @@ export interface AppointmentRecord {
     imageUrl?: string | null;
     specialty: string | null;
     consultationFee?: number | null;
+  } | null;
+  review?: {
+    id: string;
+    rating: number;
+    comment: string;
   } | null;
 }
 

@@ -21,6 +21,7 @@ import {
   FileText,
   Medal,
   ShieldCheck,
+  Star,
   User,
 } from "lucide-react";
 import React, { useState } from "react";
@@ -28,6 +29,7 @@ import SlotPicker from "./slotPicker";
 import AppointmentForm from "./appointmentForm";
 import { formatNaira } from "@/lib/types";
 import type { DaySlot, DaySlots } from "@/lib/types";
+import { format } from "date-fns";
 
 interface Doctor {
   id: string;
@@ -37,6 +39,14 @@ interface Doctor {
   experience: number | null;
   description: string | null;
   consultationFee?: number | null;
+  averageRating?: number | null;
+  reviewCount?: number;
+  doctorReviews?: {
+    id: string;
+    rating: number;
+    comment: string;
+    createdAt: Date | string;
+  }[];
 }
 
 interface Props {
@@ -98,6 +108,18 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
                 <div className="flex items-center justify-center mb-4 text-xs sm:text-sm text-muted-foreground">
                   <Medal className="h-4 w-4 text-emerald-400 mr-1.5" />
                   <span>{doctor.experience ?? 0} years experience</span>
+                </div>
+
+                <div className="flex items-center justify-center gap-1.5 mb-4 text-sm">
+                  <Star className="h-4 w-4 fill-current text-emerald-400" />
+                  <span className="font-semibold text-white">
+                    {doctor.reviewCount ? doctor.averageRating?.toFixed(1) : "New"}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {doctor.reviewCount
+                      ? `(${doctor.reviewCount} ${doctor.reviewCount === 1 ? "review" : "reviews"})`
+                      : "No reviews yet"}
+                  </span>
                 </div>
 
                 {/* Consultation Fee Card */}
@@ -180,6 +202,48 @@ const DoctorsProfile: React.FC<Props> = ({ doctor, availableDays }) => {
             </div>
           </CardContent>
         </Card>
+
+        {(doctor.doctorReviews?.length || 0) > 0 && (
+          <Card className="border-emerald-900/30 bg-muted/20">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg font-bold text-white">
+                <Star className="h-5 w-5 fill-current text-emerald-400" />
+                Patient reviews
+              </CardTitle>
+              <CardDescription className="text-emerald-400">
+                Average rating {doctor.averageRating?.toFixed(1)} out of 5 from {doctor.reviewCount}{" "}
+                {doctor.reviewCount === 1 ? "review" : "reviews"}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {doctor.doctorReviews?.map((review) => (
+                <div key={review.id} className="border-t border-emerald-900/30 pt-4 first:border-0 first:pt-0">
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>
+                      {Array.from({ length: 5 }, (_, index) => (
+                        <Star
+                          key={index}
+                          className={`h-4 w-4 ${
+                            index < review.rating
+                              ? "fill-current text-emerald-400"
+                              : "text-muted-foreground"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {format(new Date(review.createdAt), "MMM d, yyyy")}
+                    </span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-gray-200 whitespace-pre-line">
+                    {review.comment}
+                  </p>
+                  <p className="mt-2 text-xs text-emerald-400">Verified patient</p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
 
         {showBooking && (
           <div id="booking-section">

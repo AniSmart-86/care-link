@@ -68,7 +68,7 @@ export default function ProfileImageUpload({ value, onChange }: ProfileImageUplo
       <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-emerald-700/40 bg-background/80 flex items-center justify-center">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="Doctor profile preview" className="h-full w-full object-cover" />
+          <img src={value} alt="Profile photo preview" className="h-full w-full object-cover" />
         ) : (
           <ImagePlus className="h-6 w-6 text-emerald-400" />
         )}

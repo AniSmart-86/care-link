@@ -17,6 +17,13 @@ export async function getPatientAppointments() {
     const appointments = await db.appointment.findMany({
       where: { patientId: user.id, isPaid: true },
       include: {
+        review: {
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+          },
+        },
         doctor: {
           select: {
             id: true,
@@ -38,6 +45,82 @@ export async function getPatientAppointments() {
       error: error instanceof Error ? error.message : "Failed to load appointments",
     };
   }
+}
+
+export async function updatePatientProfile(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "PATIENT") throw new Error("Unauthorized");
+
+  const name = getString(formData, "name").trim();
+  const imageUrl = getOptionalString(formData, "imageUrl")?.trim() || "";
+
+  if (!name || name.length > 80) {
+    throw new Error("Name must be between 1 and 80 characters.");
+  }
+
+  if (imageUrl) {
+    try {
+      if (new URL(imageUrl).protocol !== "https:") throw new Error();
+    } catch {
+      throw new Error("Profile image URL must be a valid HTTPS URL.");
+    }
+  }
+
+  const updatedUser = await db.user.update({
+    where: { id: user.id },
+    data: { name, imageUrl: imageUrl || null },
+    select: { name: true, imageUrl: true },
+  });
+
+  revalidatePath("/patient");
+  revalidatePath("/");
+  return { success: true, user: updatedUser };
+}
+
+export async function submitDoctorReview(formData: FormData) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "PATIENT") throw new Error("Unauthorized");
+
+  const appointmentId = getString(formData, "appointmentId");
+  const ratingValue = Number.parseInt(getString(formData, "rating"), 10);
+  const comment = getString(formData, "comment").trim();
+
+  if (!Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) {
+    throw new Error("Choose a rating from 1 to 5 stars.");
+  }
+  if (comment.length < 5 || comment.length > 2000) {
+    throw new Error("Your review must be between 5 and 2,000 characters.");
+  }
+
+  const appointment = await db.appointment.findFirst({
+    where: {
+      id: appointmentId,
+      patientId: user.id,
+      isPaid: true,
+      status: "COMPLETED",
+    },
+    select: { id: true, doctorId: true },
+  });
+
+  if (!appointment) {
+    throw new Error("Reviews are available only after a completed, paid consultation.");
+  }
+
+  await db.doctorReview.upsert({
+    where: { appointmentId: appointment.id },
+    create: {
+      appointmentId: appointment.id,
+      patientId: user.id,
+      doctorId: appointment.doctorId,
+      rating: ratingValue,
+      comment,
+    },
+    update: { rating: ratingValue, comment },
+  });
+
+  revalidatePath("/patient");
+  revalidatePath("/doctors");
+  return { success: true };
 }
 
 export async function getDoctorAppointment(statusFilter?: "ALL" | "SCHEDULED" | "COMPLETED") {

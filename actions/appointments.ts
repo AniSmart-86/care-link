@@ -43,15 +43,50 @@ async function createVideoSession(): Promise<string> {
 }
 
 export async function getDoctorById(doctorId: string) {
-  const doctor = await db.user.findUnique({
-    where: {
-      id: doctorId,
-      role: "DOCTOR",
-      verificationStatus: "VERIFIED",
-    },
-  });
+  const [doctor, reviewStats] = await Promise.all([
+    db.user.findUnique({
+      where: {
+        id: doctorId,
+        role: "DOCTOR",
+        verificationStatus: "VERIFIED",
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        imageUrl: true,
+        credentialUrl: true,
+        specialty: true,
+        experience: true,
+        description: true,
+        consultationFee: true,
+        createdAt: true,
+        doctorReviews: {
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+          take: 10,
+        },
+      },
+    }),
+    db.doctorReview.aggregate({
+      where: { doctorId },
+      _avg: { rating: true },
+      _count: { _all: true },
+    }),
+  ]);
   if (!doctor) throw new Error("Doctor not found or not verified");
-  return { doctor };
+  return {
+    doctor: {
+      ...doctor,
+      averageRating: reviewStats._avg.rating,
+      reviewCount: reviewStats._count._all,
+    },
+  };
 }
 
 export async function getAvailableTimeSlots(doctorId: string) {
