@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "crypto";
+import type { Prisma } from "@prisma/client";
 import db from "@/lib/prisma";
 import {
   checkAccountLockout,
@@ -74,7 +75,7 @@ export async function requestRegistrationOtpAction(formData: FormData) {
     if (roleInput !== "DOCTOR" && roleInput !== "PATIENT") {
       return { success: false, message: "Select a valid account type." };
     }
-    const role = roleInput;
+    const role: "DOCTOR" | "PATIENT" = roleInput === "DOCTOR" ? "DOCTOR" : "PATIENT";
 
     if (imageUrl && !isValidHttpsUrl(imageUrl)) {
       return { success: false, message: "Profile image URL must be a valid HTTPS URL." };
@@ -140,7 +141,7 @@ export async function requestRegistrationOtpAction(formData: FormData) {
       otpExpiresAt: new Date(now.getTime() + OTP_EXPIRY_MS),
       sentAt: now,
       attempts: 0,
-    };
+    } satisfies Prisma.PendingRegistrationUpdateManyMutationInput;
 
     if (existingPending) {
       const updated = await db.pendingRegistration.updateMany({

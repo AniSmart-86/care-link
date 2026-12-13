@@ -16,8 +16,8 @@ export async function sendEmail({ to, subject, html, requireDelivery = false }: 
       };
     }
 
-    console.warn("[Resend Mail] No RESEND_API_KEY detected in environment. Simulating email dispatch:");
-    console.log(`[Email to ${to}] Subject: ${subject}`);
+  
+   
     return { success: true, simulated: true };
   }
 
