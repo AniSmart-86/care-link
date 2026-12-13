@@ -23,7 +23,7 @@ const MAX_OTP_ATTEMPTS = 5;
 
 function hashRegistrationOtp(email: string, otp: string) {
   const secret = process.env.EMAIL_OTP_SECRET || process.env.SESSION_SECRET;
-  if (!secret) throw new Error("Email verification is not configured. Set EMAIL_OTP_SECRET.");
+  if (!secret) throw new Error("Email verification is not configured.");
   return crypto.createHmac("sha256", secret).update(`${email}:${otp}`).digest("hex");
 }
 
