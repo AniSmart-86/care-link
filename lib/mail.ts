@@ -2,12 +2,20 @@ interface SendEmailParams {
   to: string;
   subject: string;
   html: string;
+  requireDelivery?: boolean;
 }
 
-export async function sendEmail({ to, subject, html }: SendEmailParams) {
+export async function sendEmail({ to, subject, html, requireDelivery = false }: SendEmailParams) {
   const apiKey = process.env.RESEND_API_KEY;
 
   if (!apiKey) {
+    if (requireDelivery) {
+      return {
+        success: false,
+        error: "Email delivery is not configured. Set RESEND_API_KEY before sending email.",
+      };
+    }
+
     console.warn("[Resend Mail] No RESEND_API_KEY detected in environment. Simulating email dispatch:");
     console.log(`[Email to ${to}] Subject: ${subject}`);
     return { success: true, simulated: true };

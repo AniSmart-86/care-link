@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye, EyeOff, Loader2, Lock, Mail, Phone, Stethoscope, User, UserPlus, Banknote } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, Phone, Stethoscope, User, UserPlus, Banknote } from "lucide-react";
 import { toast } from "sonner";
-import { registerAction } from "@/actions/auth";
+import { requestRegistrationOtpAction, verifyRegistrationOtpAction } from "@/actions/auth";
 import { getDbSpecialties } from "@/actions/doctor";
 import CertificateUpload from "@/components/certificateUpload";
 import ProfileImageUpload from "@/components/profileImageUpload";
@@ -24,6 +24,8 @@ export default function SignUpPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
 
   // Doctor specific fields
   const [dbSpecialties, setDbSpecialties] = useState<string[]>([]);
@@ -41,6 +43,26 @@ export default function SignUpPage() {
       getDbSpecialties().then(setDbSpecialties).catch(() => {});
     }
   }, [role, dbSpecialties.length]);
+
+  const buildRegistrationFormData = () => {
+    const formData = new FormData();
+    formData.append("name", name.trim());
+    formData.append("email", email.trim());
+    formData.append("phone", phone.trim());
+    formData.append("password", password);
+    formData.append("role", role);
+
+    if (role === "DOCTOR") {
+      formData.append("specialty", specialty);
+      formData.append("experience", experience);
+      formData.append("consultationFee", consultationFee);
+      formData.append("credentialUrl", credentialUrl.trim());
+      formData.append("imageUrl", imageUrl);
+      formData.append("description", description.trim());
+    }
+
+    return formData;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,37 +95,126 @@ export default function SignUpPage() {
 
     setLoading(true);
     try {
-      const formData = new FormData();
-      formData.append("name", name.trim());
-      formData.append("email", email.trim());
-      formData.append("phone", phone.trim());
-      formData.append("password", password);
-      formData.append("role", role);
-
-      if (role === "DOCTOR") {
-        formData.append("specialty", specialty);
-        formData.append("experience", experience);
-        formData.append("consultationFee", consultationFee);
-        formData.append("credentialUrl", credentialUrl.trim());
-        formData.append("imageUrl", imageUrl);
-        formData.append("description", description.trim());
-      }
-
-      const res = await registerAction(formData);
+      const res = await requestRegistrationOtpAction(buildRegistrationFormData());
 
       if (res.success) {
-        toast.success("Account created successfully!");
-        router.push(res.redirect || "/patient");
-        router.refresh();
+        setOtpSent(true);
+        toast.success(res.message);
       } else {
-        toast.error(res.message || "Registration failed");
+        toast.error(res.message || "Unable to send verification code.");
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "An error occurred during sign up");
+      toast.error(err instanceof Error ? err.message : "An error occurred while requesting email verification.");
     } finally {
       setLoading(false);
     }
   };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.set("email", email.trim());
+      formData.set("otp", otp);
+      const res = await verifyRegistrationOtpAction(formData);
+
+      if (res.success) {
+        toast.success(res.message);
+        router.push(res.redirect || "/patient");
+        router.refresh();
+      } else {
+        toast.error(res.message || "Email verification failed.");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "An error occurred while verifying your email.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (loading) return;
+    setLoading(true);
+    try {
+      const res = await requestRegistrationOtpAction(buildRegistrationFormData());
+      if (res.success) {
+        setOtp("");
+        toast.success(res.message);
+      } else {
+        toast.error(res.message || "Unable to resend verification code.");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Unable to resend verification code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (otpSent) {
+    return (
+      <Card className="w-full border-emerald-900/30 bg-muted/20 shadow-2xl backdrop-blur-md">
+        <CardHeader className="space-y-2 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600/15 text-emerald-400">
+            <KeyRound className="h-6 w-6" />
+          </div>
+          <CardTitle className="text-2xl font-bold text-white">Verify your email</CardTitle>
+          <CardDescription className="text-sm text-muted-foreground">
+            Enter the 6-digit code we sent to <span className="font-medium text-emerald-400">{email}</span>.
+            Your account will be created after verification.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form onSubmit={handleVerifyOtp} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="signup-otp" className="text-gray-300">Email verification code</Label>
+              <Input
+                id="signup-otp"
+                name="otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                autoFocus
+                value={otp}
+                onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
+                className="h-12 bg-background/80 text-center text-xl tracking-[0.5em] border-emerald-800/40"
+              />
+              <p className="text-xs text-muted-foreground">The code is valid for 10 minutes.</p>
+            </div>
+            <Button
+              type="submit"
+              disabled={loading || otp.length !== 6}
+              className="h-11 w-full bg-emerald-600 font-semibold text-white hover:bg-emerald-700"
+            >
+              {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+              Verify email and create account
+            </Button>
+          </form>
+
+          <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+            <Button type="button" variant="ghost" onClick={() => { setOtpSent(false); setOtp(""); }} className="text-muted-foreground">
+              <ArrowLeft className="mr-2 h-4 w-4" /> Change registration details
+            </Button>
+            <Button type="button" variant="outline" onClick={handleResendOtp} disabled={loading} className="border-emerald-800/40 text-emerald-400">
+              {loading ? "Sending..." : "Resend code"}
+            </Button>
+          </div>
+        </CardContent>
+        <CardFooter className="justify-center border-t border-emerald-950/50 pt-4 text-center">
+          <p className="text-xs text-gray-300">
+            Already have an account?{" "}
+            <Link href="/sign-in" className="font-semibold text-emerald-400 hover:underline">Sign In</Link>
+          </p>
+        </CardFooter>
+      </Card>
+    );
+  }
 
   return (
     <Card className="border-emerald-900/30 bg-muted/20 backdrop-blur-md shadow-2xl w-full">

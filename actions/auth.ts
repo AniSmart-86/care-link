@@ -16,94 +16,283 @@ import { sendEmail } from "@/lib/mail";
 import { getString, getOptionalString } from "@/lib/utils/form";
 import { revalidatePath } from "next/cache";
 
-export async function registerAction(formData: FormData) {
+const OTP_EXPIRY_MS = 10 * 60 * 1000;
+const OTP_RESEND_DELAY_MS = 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
+
+function hashRegistrationOtp(email: string, otp: string) {
+  const secret = process.env.EMAIL_OTP_SECRET || process.env.SESSION_SECRET;
+  if (!secret) throw new Error("Email verification is not configured. Set EMAIL_OTP_SECRET.");
+  return crypto.createHmac("sha256", secret).update(`${email}:${otp}`).digest("hex");
+}
+
+function otpMatches(email: string, otp: string, storedHash: string) {
+  const candidate = Buffer.from(hashRegistrationOtp(email, otp), "hex");
+  const expected = Buffer.from(storedHash, "hex");
+  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected);
+}
+
+function isValidHttpsUrl(value: string) {
   try {
-    const name = getString(formData, "name");
-    const email = getString(formData, "email").toLowerCase();
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function isUniqueConstraintError(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "P2002"
+  );
+}
+
+export async function requestRegistrationOtpAction(formData: FormData) {
+  try {
+    const name = getString(formData, "name").trim();
+    const email = getString(formData, "email").trim().toLowerCase();
     const password = getString(formData, "password");
     const roleInput = getString(formData, "role").toUpperCase();
-    const phone = getOptionalString(formData, "phone");
-    const imageUrl = getOptionalString(formData, "imageUrl");
+    const phone = getOptionalString(formData, "phone")?.trim() || null;
+    const imageUrl = getOptionalString(formData, "imageUrl")?.trim() || null;
 
-    if (imageUrl) {
-      try {
-        if (new URL(imageUrl).protocol !== "https:") throw new Error();
-      } catch {
-        return { success: false, message: "Profile image URL must be a valid HTTPS URL." };
-      }
+    if (!name || name.length > 80) {
+      return { success: false, message: "Name must be between 1 and 80 characters." };
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, message: "Enter a valid email address." };
+    }
+    if (password.length < 6 || password.length > 128) {
+      return { success: false, message: "Password must be between 6 and 128 characters long." };
+    }
+    if (phone && phone.length > 30) {
+      return { success: false, message: "Phone number must be 30 characters or fewer." };
     }
 
-    if (password.length < 6) {
-      return { success: false, message: "Password must be at least 6 characters long." };
+    if (roleInput !== "DOCTOR" && roleInput !== "PATIENT") {
+      return { success: false, message: "Select a valid account type." };
     }
+    const role = roleInput;
 
-    const role = roleInput === "DOCTOR" ? "DOCTOR" : "PATIENT";
+    if (imageUrl && !isValidHttpsUrl(imageUrl)) {
+      return { success: false, message: "Profile image URL must be a valid HTTPS URL." };
+    }
 
     const existingUser = await db.user.findUnique({
       where: { email },
+      select: { id: true },
     });
-
     if (existingUser) {
       return { success: false, message: "An account with this email address already exists." };
     }
 
-    const hashedPassword = hashPassword(password);
-
-    // Doctor specific fields if provided during sign-up
     const specialty = getOptionalString(formData, "specialty");
     const experienceStr = getOptionalString(formData, "experience");
-    const credentialUrl = getOptionalString(formData, "credentialUrl");
+    const credentialUrl = getOptionalString(formData, "credentialUrl")?.trim() || null;
     const description = getOptionalString(formData, "description");
     const consultationFeeStr = getOptionalString(formData, "consultationFee");
 
     const experience = experienceStr ? Number.parseInt(experienceStr, 10) : null;
     const consultationFee = consultationFeeStr ? Number.parseFloat(consultationFeeStr) : 15000;
-
-    if (role === "DOCTOR" && (!Number.isFinite(consultationFee) || consultationFee < 1000)) {
-      return { success: false, message: "Consultation fee must be at least ₦1,000." };
+    if (role === "DOCTOR") {
+      if (!specialty || !credentialUrl || !isValidHttpsUrl(credentialUrl)) {
+        return { success: false, message: "Doctors must provide a specialty and a valid HTTPS license URL." };
+      }
+      if (experience === null || !Number.isInteger(experience) || experience < 0 || experience > 100) {
+        return { success: false, message: "Enter a valid number of years of experience." };
+      }
+      if (!Number.isFinite(consultationFee) || consultationFee < 1000) {
+        return { success: false, message: "Consultation fee must be at least ₦1,000." };
+      }
     }
 
-    const newUser = await db.user.create({
-      data: {
-        name,
-        email,
-        phone,
-        imageUrl: role === "DOCTOR" ? imageUrl : null,
-        password: hashedPassword,
-        role,
-        failedLoginAttempts: 0,
-        verificationStatus: role === "DOCTOR" ? "PENDING" : "VERIFIED",
-        consultationFee: role === "DOCTOR" ? consultationFee : 0,
-        specialty: role === "DOCTOR" ? specialty : null,
-        experience: role === "DOCTOR" && experience !== null && Number.isFinite(experience) ? experience : null,
-        credentialUrl: role === "DOCTOR" ? credentialUrl : null,
-        description: role === "DOCTOR" ? description : null,
-        totalEarnings: 0,
-        availableBalance: 0,
-      },
+    const now = new Date();
+    await db.pendingRegistration.deleteMany({
+      where: { otpExpiresAt: { lte: now } },
     });
 
-    const token = signSessionToken({
-      userId: newUser.id,
-      email: newUser.email,
-      role: newUser.role,
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otpHash = hashRegistrationOtp(email, otp);
+    const passwordHash = hashPassword(password);
+    const existingPending = await db.pendingRegistration.findUnique({
+      where: { email },
+      select: { sentAt: true },
     });
 
-    await setAuthCookie(token);
+    if (existingPending && now.getTime() - existingPending.sentAt.getTime() < OTP_RESEND_DELAY_MS) {
+      return { success: false, message: "Wait one minute before requesting another verification code." };
+    }
 
-    revalidatePath("/");
+    const pendingData = {
+      name,
+      passwordHash,
+      role,
+      phone,
+      imageUrl: role === "DOCTOR" ? imageUrl : null,
+      specialty: role === "DOCTOR" ? specialty : null,
+      experience: role === "DOCTOR" ? experience : null,
+      consultationFee: role === "DOCTOR" ? consultationFee : null,
+      credentialUrl: role === "DOCTOR" ? credentialUrl : null,
+      description: role === "DOCTOR" ? description : null,
+      otpHash,
+      otpExpiresAt: new Date(now.getTime() + OTP_EXPIRY_MS),
+      sentAt: now,
+      attempts: 0,
+    };
 
-    const doctorComplete = role === "DOCTOR" && specialty && credentialUrl;
+    if (existingPending) {
+      const updated = await db.pendingRegistration.updateMany({
+        where: {
+          email,
+          sentAt: { lte: new Date(now.getTime() - OTP_RESEND_DELAY_MS) },
+        },
+        data: pendingData,
+      });
+      if (updated.count !== 1) {
+        return { success: false, message: "Wait one minute before requesting another verification code." };
+      }
+    } else {
+      try {
+        await db.pendingRegistration.create({
+          data: { email, ...pendingData },
+        });
+      } catch (error: unknown) {
+        if (isUniqueConstraintError(error)) {
+          return { success: false, message: "Wait one minute before requesting another verification code." };
+        }
+        throw error;
+      }
+    }
+
+    const emailResult = await sendEmail({
+      to: email,
+      subject: "Verify your NduLinka account",
+      requireDelivery: true,
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #d1fae5; border-radius: 12px;">
+          <h2 style="color: #059669;">NduLinka Telehealth</h2>
+          <h3>Confirm your email address</h3>
+          <p>Enter this verification code to complete your registration:</p>
+          <p style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #047857;">${otp}</p>
+          <p style="color: #64748b;">This code expires in 10 minutes. If you did not request an account, you can ignore this email.</p>
+        </div>
+      `,
+    });
+
+    if (!emailResult.success) {
+      await db.pendingRegistration.deleteMany({
+        where: { email, otpHash },
+      });
+      return {
+        success: false,
+        message: "We couldn't send the verification email. Check your email service configuration and try again.",
+      };
+    }
+
     return {
       success: true,
-      redirect: role === "DOCTOR" ? (doctorComplete ? "/doctor/verification" : "/onboarding") : "/patient",
-      message: "Account created successfully!",
+      message: "A 6-digit verification code was sent to your email address.",
     };
   } catch (error: unknown) {
-    console.error("Register Error:", error);
+    console.error("Registration OTP Request Error:", error);
     return {
       success: false,
-      message: error instanceof Error ? error.message : "Failed to create account.",
+      message: error instanceof Error ? error.message : "Failed to send the verification code.",
+    };
+  }
+}
+
+export async function verifyRegistrationOtpAction(formData: FormData) {
+  try {
+    const email = getString(formData, "email").trim().toLowerCase();
+    const otp = getString(formData, "otp").trim();
+
+    if (!/^\d{6}$/.test(otp)) {
+      return { success: false, message: "Enter the 6-digit code from your email." };
+    }
+
+    const pending = await db.pendingRegistration.findUnique({ where: { email } });
+    if (!pending) {
+      return { success: false, message: "No pending registration was found. Please start again." };
+    }
+    if (pending.otpExpiresAt <= new Date()) {
+      return { success: false, message: "This code has expired. Request a new verification code." };
+    }
+    if (pending.attempts >= MAX_OTP_ATTEMPTS) {
+      return { success: false, message: "Too many incorrect attempts. Request a new verification code." };
+    }
+
+    if (!otpMatches(email, otp, pending.otpHash)) {
+      const attempt = await db.pendingRegistration.updateMany({
+        where: { email, attempts: { lt: MAX_OTP_ATTEMPTS }, otpExpiresAt: { gt: new Date() } },
+        data: { attempts: { increment: 1 } },
+      });
+      if (attempt.count === 0) {
+        return { success: false, message: "Too many incorrect attempts. Request a new verification code." };
+      }
+      return {
+        success: false,
+        message: `Incorrect code. ${MAX_OTP_ATTEMPTS - pending.attempts - 1} attempt(s) remaining.`,
+      };
+    }
+
+    const result = await db.$transaction(async (tx) => {
+      const claimed = await tx.pendingRegistration.deleteMany({
+        where: {
+          email,
+          otpHash: pending.otpHash,
+          attempts: { lt: MAX_OTP_ATTEMPTS },
+          otpExpiresAt: { gt: new Date() },
+        },
+      });
+      if (claimed.count !== 1) return null;
+
+      return tx.user.create({
+        data: {
+          name: pending.name,
+          email: pending.email,
+          phone: pending.phone,
+          imageUrl: pending.role === "DOCTOR" ? pending.imageUrl : null,
+          password: pending.passwordHash,
+          role: pending.role,
+          failedLoginAttempts: 0,
+          verificationStatus: pending.role === "DOCTOR" ? "PENDING" : "VERIFIED",
+          consultationFee: pending.role === "DOCTOR" ? pending.consultationFee ?? 15000 : 0,
+          specialty: pending.role === "DOCTOR" ? pending.specialty : null,
+          experience: pending.role === "DOCTOR" ? pending.experience : null,
+          credentialUrl: pending.role === "DOCTOR" ? pending.credentialUrl : null,
+          description: pending.role === "DOCTOR" ? pending.description : null,
+          totalEarnings: 0,
+          availableBalance: 0,
+        },
+      });
+    });
+
+    if (!result) {
+      return { success: false, message: "This code is invalid or has expired. Request a new code." };
+    }
+
+    const token = signSessionToken({
+      userId: result.id,
+      email: result.email,
+      role: result.role,
+    });
+    await setAuthCookie(token);
+    revalidatePath("/");
+
+    const doctorComplete = result.role === "DOCTOR" && result.specialty && result.credentialUrl;
+    return {
+      success: true,
+      redirect: result.role === "DOCTOR" ? (doctorComplete ? "/doctor/verification" : "/onboarding") : "/patient",
+      message: "Email verified and account created successfully!",
+    };
+  } catch (error: unknown) {
+    console.error("Registration OTP Verification Error:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to verify your email.",
     };
   }
 }

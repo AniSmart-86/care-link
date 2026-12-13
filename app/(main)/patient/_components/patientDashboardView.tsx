@@ -95,7 +95,10 @@ export const PatientDashboardView: React.FC<PatientDashboardViewProps> = ({
     (a) => a.status === "COMPLETED" || (a.status === "SCHEDULED" && new Date(a.endTime) < new Date())
   );
   const completedAppointments = appointments.filter(
-    (appointment) => appointment.status === "COMPLETED" && appointment.isPaid
+    (appointment) =>
+      appointment.status === "COMPLETED" &&
+      appointment.isPaid &&
+      Boolean(appointment.videoSessionId)
   );
   const pendingRefundAppointments = appointments.filter(
     (a) => a.status === "CANCELED" && a.refundStatus === "PENDING"

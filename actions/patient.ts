@@ -98,6 +98,7 @@ export async function submitDoctorReview(formData: FormData) {
       patientId: user.id,
       isPaid: true,
       status: "COMPLETED",
+      videoSessionId: { not: null },
     },
     select: { id: true, doctorId: true },
   });

@@ -59,6 +59,28 @@ enum VerificationStatus {
   REJECTED
 }
 
+model PendingRegistration {
+  email           String   @id
+  name            String
+  passwordHash    String
+  role            UserRole
+  phone           String?
+  imageUrl        String?
+  specialty       String?
+  experience      Int?
+  consultationFee Float?
+  credentialUrl   String?
+  description     String?  @db.Text
+  otpHash         String   @db.VarChar(64)
+  otpExpiresAt    DateTime
+  sentAt          DateTime @default(now())
+  attempts        Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([otpExpiresAt])
+}
+
 model Availability {
   id        String     @id @default(uuid())
   doctorId  String
