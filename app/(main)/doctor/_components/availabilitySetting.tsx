@@ -225,7 +225,7 @@ const AvailabilitySetting: React.FC<AvailabilitySettingProps> = ({ slots }) => {
                   step={60}
                   value={startTime}
                   onChange={(event) => setStartTime(event.target.value)}
-                  required
+                
                   className="bg-background border-emerald-800"
                 />
               </div>
@@ -237,7 +237,7 @@ const AvailabilitySetting: React.FC<AvailabilitySettingProps> = ({ slots }) => {
                   step={60}
                   value={endTime}
                   onChange={(event) => setEndTime(event.target.value)}
-                  required
+                  
                   className="bg-background border-emerald-800"
                 />
               </div>
