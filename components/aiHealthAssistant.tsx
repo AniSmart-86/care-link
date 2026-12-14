@@ -15,7 +15,6 @@ import {
   HeartPulse,
   Loader2,
   Send,
-  Sparkles,
   Stethoscope,
   User,
 } from "lucide-react";

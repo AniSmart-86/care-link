@@ -1,112 +1,248 @@
+import { getCurrentUser } from "@/actions/user";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Clock3,
+  Mail,
+  ShieldCheck,
+  XCircle,
+} from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 
-import { getCurrentUser } from '@/actions/user';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { AlertCircle, ClipboardCheck, XCircle } from 'lucide-react';
-import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import React from 'react'
+const VerificationPage = async () => {
+  const user = await getCurrentUser();
 
-const VerificationPage = async() => {
+  if (user && user.role === "DOCTOR" && user.verificationStatus === "VERIFIED") {
+    redirect("/doctor");
+  }
 
-    const user = await getCurrentUser();
+  const isRejected = user?.verificationStatus === "REJECTED";
+  const firstName = user?.name?.trim().split(/\s+/)[0] || "Doctor";
+  const steps = isRejected
+    ? [
+        { title: "Application received", detail: "Your documents were submitted.", state: "complete" },
+        { title: "Review completed", detail: "Our team has finished reviewing your application.", state: "complete" },
+        { title: "Discuss next steps", detail: "Contact support for guidance on resolving the decision.", state: "current" },
+      ]
+    : [
+        { title: "Application received", detail: "Your documents were submitted.", state: "complete" },
+        { title: "Credential review", detail: "Usually completed within 1–2 working days.", state: "current" },
+        { title: "Doctor access", detail: "We’ll notify you when your account is verified.", state: "upcoming" },
+      ];
 
-    // If doctor is verified, redirect to the dashboard page
-    if (user && user.role === "DOCTOR" && user.verificationStatus === "VERIFIED") {
-        redirect("/doctor");
-    }
-
-    const isRejected = user?.verificationStatus === "REJECTED";
   return (
-    <div className='container mx-auto px-4'>
-        <div className='max-w-2xl mx-auto'>
-            <Card className='border-emerald-900/20'>
-                <CardHeader className='text-center'>
-                    <div className={`mx-auto p-4 ${
-                        isRejected ? "bg-red-900/20 text-red-500" : "bg-emerald-900/20 text-emerald-400"
-                    } rounded-full mb-4 w-fit`}>
+    <main className="relative isolate min-h-[70vh] overflow-hidden py-8 sm:py-12">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+      >
+        <div className="absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="absolute -bottom-36 right-0 h-80 w-80 rounded-full bg-teal-500/10 blur-3xl" />
+      </div>
 
-                        {/* <h2 className='text-2xl font-bold mb-4'>Doctor Verification</h2> */}
-                        {isRejected ? (
-                            <>
-                            <XCircle className='h-8 w-8 text-red-400' />
-                                                        </>
-                        ) : (
-                            <>
-                            <ClipboardCheck className='h-8 w-8 text-emerald-400' />
-                    
-                            </>
-                        )}
+      <div className="container mx-auto px-4 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <Button asChild variant="ghost" className="-ml-3 text-muted-foreground hover:text-white">
+              <Link href="/">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to home
+              </Link>
+            </Button>
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-800/40 bg-emerald-950/30 px-3 py-1.5 text-xs font-medium text-emerald-300">
+              <ShieldCheck className="h-4 w-4" />
+              Clinician verification
+            </div>
+          </div>
+
+          <Card className="overflow-hidden border-emerald-900/30 bg-card/95 shadow-2xl shadow-black/20">
+            <div className="grid lg:grid-cols-[0.9fr_1.1fr]">
+              <section
+                className={`relative overflow-hidden p-6 text-white sm:p-9 lg:p-10 ${
+                  isRejected
+                    ? "bg-linear-to-br from-red-950/90 via-background to-background"
+                    : "bg-linear-to-br from-emerald-950/90 via-background to-background"
+                }`}
+              >
+                <div
+                  aria-hidden="true"
+                  className={`absolute -right-16 -top-16 h-56 w-56 rounded-full blur-3xl ${
+                    isRejected ? "bg-red-500/10" : "bg-emerald-400/10"
+                  }`}
+                />
+                <div className="relative">
+                  <div
+                    className={`mb-7 flex h-14 w-14 items-center justify-center rounded-2xl border ${
+                      isRejected
+                        ? "border-red-500/20 bg-red-500/10 text-red-300"
+                        : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+                    }`}
+                  >
+                    {isRejected ? <XCircle className="h-7 w-7" /> : <Clock3 className="h-7 w-7" />}
+                  </div>
+
+                  <p
+                    className={`mb-3 text-xs font-semibold uppercase tracking-[0.18em] ${
+                      isRejected ? "text-red-300" : "text-emerald-300"
+                    }`}
+                  >
+                    {isRejected ? "Action required" : "Application status"}
+                  </p>
+                  <h1 className="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
+                    {isRejected ? "Your application needs attention" : "We’re reviewing your credentials"}
+                  </h1>
+                  <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
+                    {isRejected
+                      ? `Hi ${firstName}, our team has completed its review. Contact us and we’ll explain the decision and discuss what to do next.`
+                      : `Thanks, ${firstName}. Your documents are with our verification team. We’ll email you as soon as the review is complete.`}
+                  </p>
+
+                  <div className="mt-9 rounded-2xl border border-white/10 bg-black/10 p-4 sm:p-5">
+                    <ol className="space-y-5">
+                      {steps.map((step, index) => (
+                        <li key={step.title} className="flex gap-3.5">
+                          <span
+                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
+                              step.state === "complete"
+                                ? "border-emerald-400/30 bg-emerald-400/15 text-emerald-300"
+                                : step.state === "current"
+                                ? isRejected
+                                  ? "border-red-400/30 bg-red-400/15 text-red-300"
+                                  : "border-amber-400/30 bg-amber-400/15 text-amber-300"
+                                : "border-white/10 bg-white/5 text-muted-foreground"
+                            }`}
+                          >
+                            {step.state === "complete" ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : step.state === "current" ? (
+                              isRejected ? (
+                                <AlertCircle className="h-3.5 w-3.5" />
+                              ) : (
+                                <Clock3 className="h-3.5 w-3.5" />
+                              )
+                            ) : (
+                              <span className="text-[11px]">{index + 1}</span>
+                            )}
+                          </span>
+                          <div>
+                            <p className="text-sm font-medium text-white">{step.title}</p>
+                            <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{step.detail}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </div>
+              </section>
+
+              <section className="p-6 sm:p-9 lg:p-10">
+                <div className="mb-6">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-400">
+                    Your account
+                  </p>
+                  <h2 className="mt-2 text-xl font-semibold text-white sm:text-2xl">
+                    Verification overview
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    {isRejected
+                      ? "Our support team can clarify the review outcome and advise you on any required updates."
+                      : "Your professional profile remains under review while we check the submitted information."}
+                  </p>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
+                    <p className="text-xs text-muted-foreground">Account holder</p>
+                    <p className="mt-1 wrap-break-word text-sm font-medium text-white">
+                      {user?.name || "Doctor account"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
+                    <p className="text-xs text-muted-foreground">Verification status</p>
+                    <span
+                      className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+                        isRejected
+                          ? "bg-red-500/10 text-red-300 ring-1 ring-red-500/20"
+                          : "bg-amber-500/10 text-amber-300 ring-1 ring-amber-500/20"
+                      }`}
+                    >
+                      {isRejected ? (
+                        <XCircle className="h-3.5 w-3.5" />
+                      ) : (
+                        <Clock3 className="h-3.5 w-3.5" />
+                      )}
+                      {isRejected ? "Action required" : "Under review"}
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  className={`mt-5 rounded-xl border p-4 sm:p-5 ${
+                    isRejected
+                      ? "border-red-900/40 bg-red-950/20"
+                      : "border-emerald-900/40 bg-emerald-950/20"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {isRejected ? (
+                      <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" />
+                    ) : (
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
+                    )}
+                    <div>
+                      <p className="text-sm font-semibold text-white">
+                        {isRejected ? "Need help with the review?" : "No action needed right now"}
+                      </p>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                        {isRejected
+                          ? "Reach out to support for the specific reason and guidance on any corrections."
+                          : "Keep an eye on your inbox. Verification usually takes 1–2 working days."}
+                      </p>
                     </div>
-                    <CardTitle className='text-2xl font-semibold mb-2 text-white'>
-                        {isRejected ? "Verification Rejected" : "Verification in Progress"}
-                    </CardTitle>
-                    <CardDescription className='text-muted-foreground text-sm'>
-                        {isRejected ? (
-                        "Your verification has been rejected. Please contact support for more details."
-                        ) : (
-                        "Thank you for submitting. We are reviewing your documents and will get back to you shortly."
-                        )}
-                    </CardDescription>
-                </CardHeader>
+                  </div>
+                </div>
 
-                <CardContent>
-                        {isRejected ? (
-                    <div className='bg-red-900/10 border border-red-900/20 rounded-lg p-4 mb-6 flex items-start'>
-                        <AlertCircle className='h-5 w-5 inline-block mr-2 mt-1 shrink-0' />
-                            <div className='text-muted-foreground text-left'>
-                                <p className='mb-2'>
-                                    Our administrative team has reviewed your 
-                                    verification documents and found it doesn&apos;t 
-                                    meet our requirements. 
-                                    Common reasons for rejection include:
-                                    
-                                </p>
-                                <ul className='list-disc pl-5 space-y-1 mb-3'>
-                                    <li>Incomplete or missing documents</li>
-                                    <li>Documents not matching your profile information</li>
-                                    <li>Documents not meeting our quality standards</li>
-                                    <li>Issues with document authenticity</li>
-                                     <li>Professional Experience requirements not met </li>
-
-                                </ul>
-                                {/* <p>You can update your profile and resubmit for review.</p> */}
-
-                            </div>
-                    </div>
-                        ):(
-                            <div className='bg-muted/30 border border-red-900/20 rounded-lg p-4 mb-6 flex items-start'>
-                            <AlertCircle className='h-5 w-5 inline-block mr-2 mt-1 shrink-0' />
-
-                            <p>
-                                Your profile is currently under review by our administrative team.
-                                This process typically takes 1-2 working days.
-                                You&apos;ll receive an email notification once your account is verified
-                            </p>
-                            </div>
-                        )}
-                        <p className='text-muted-foreground'>
-                            {isRejected ? "You can update your profile and resubmit for verification"
-                             : "While you wait, you can familiarize yourself with our platform or reach out to our support team for any questions."}
-                        </p>
-
-                        <div className="m-4">
-                            <Button 
-                            asChild
-                            variant={"outline"}
-                            className='border-emerald-900/30'>
-                                <Link href={"/"}>
-                                Return to Home
-                                </Link>
-                            </Button>
-                        </div>
-                
-                </CardContent>
-                    
-            </Card>
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                  {isRejected && (
+                    <Button
+                      asChild
+                      className="min-h-11 flex-1 bg-emerald-600 text-white hover:bg-emerald-700"
+                    >
+                      <a href="mailto:support@ndulinka.com?subject=Doctor%20verification%20review">
+                        <Mail className="mr-2 h-4 w-4" />
+                        Contact support
+                      </a>
+                    </Button>
+                  )}
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="min-h-11 flex-1 border-border/80"
+                  >
+                    <Link href="/">{isRejected ? "Return home" : "Explore Care-Link"}</Link>
+                  </Button>
+                </div>
+                <p className="mt-4 text-center text-xs text-muted-foreground sm:text-left">
+                  Questions?{" "}
+                  <a
+                    href="mailto:support@ndulinka.com"
+                    className="font-medium text-emerald-400 underline-offset-4 hover:underline"
+                  >
+                    support@ndulinka.com
+                  </a>
+                </p>
+              </section>
+            </div>
+          </Card>
         </div>
-    </div>
-  )
-}
+      </div>
+    </main>
+  );
+};
 
-export default VerificationPage
+export default VerificationPage;

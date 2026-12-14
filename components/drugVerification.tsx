@@ -46,9 +46,9 @@ export const DrugVerification: React.FC = () => {
         );
 
         if (res.data.status === "VERIFIED") {
-          toast.success(`Verified: ${res.data.brandName} is genuine.`);
+          toast.success(`Active NAFDAC registration found for ${res.data.brandName}.`);
         } else {
-          toast.error("Warning: Medication not found or failed authenticity check!");
+          toast.error("No active NAFDAC registration was confirmed for this number.");
         }
       }
     } catch (err: unknown) {
@@ -78,7 +78,7 @@ export const DrugVerification: React.FC = () => {
                   </Badge>
                 </CardTitle>
                 <CardDescription className="text-muted-foreground text-xs sm:text-sm">
-                  Verify authentic registration numbers and guard against counterfeit drugs.
+                  Check the NAFDAC Greenbook for a registration record. A matching number alone cannot authenticate a physical pack or batch.
                 </CardDescription>
               </div>
             </div>
@@ -155,7 +155,9 @@ export const DrugVerification: React.FC = () => {
                           : "bg-red-600 text-white"
                       }`}
                     >
-                      {verificationResult.status}
+                      {verificationResult.status === "VERIFIED"
+                        ? "ACTIVE REGISTRATION"
+                        : verificationResult.status}
                     </Badge>
                   </div>
                   <p className="text-xs sm:text-sm text-muted-foreground">{verificationResult.genericName}</p>
@@ -192,9 +194,9 @@ export const DrugVerification: React.FC = () => {
             <div className="p-3.5 rounded-lg bg-background/40 border border-muted/30">
               <p className="text-xs font-semibold text-gray-300 mb-1 flex items-center gap-1.5">
                 <ChevronRight className="h-3.5 w-3.5 text-emerald-400" />
-                Clinical Indication:
+                NAFDAC Registry Details:
               </p>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{verificationResult.indication}</p>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{verificationResult.registryDetails}</p>
             </div>
 
             {verificationResult.warning && (
@@ -244,7 +246,7 @@ export const DrugVerification: React.FC = () => {
                       : "text-red-400 border-red-800/40"
                   }`}
                 >
-                  {item.status}
+                  {item.status === "VERIFIED" ? "ACTIVE REGISTRATION" : item.status}
                 </Badge>
               </div>
             ))}

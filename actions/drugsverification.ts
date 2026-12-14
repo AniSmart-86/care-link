@@ -2,7 +2,6 @@
 
 import axios from "axios";
 import { getCurrentUser } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
 
 export interface DrugVerificationResult {
   brandName: string;
@@ -11,155 +10,244 @@ export interface DrugVerificationResult {
   manufacturer: string;
   dosageForm: string;
   strength: string;
-  status: "VERIFIED" | "COUNTERFEIT" | "EXPIRED" | "NOT_FOUND";
+  status: "VERIFIED" | "INACTIVE" | "EXPIRED" | "NOT_FOUND";
   activeIngredients: string[];
-  indication: string;
+  registryDetails: string;
   expiryDate?: string;
   warning?: string;
 }
 
-const LOCAL_NAFDAC_REGISTRY: Record<string, DrugVerificationResult> = {
-  "06-4986": {
-    brandName: "Coartem 80/480",
-    genericName: "Artemether + Lumefantrine",
-    nafdacNumber: "06-4986",
-    manufacturer: "Novartis Pharma AG, Switzerland",
-    dosageForm: "Tablet",
-    strength: "80mg / 480mg",
-    status: "VERIFIED",
-    activeIngredients: ["Artemether 80mg", "Lumefantrine 480mg"],
-    indication: "Treatment of uncomplicated Plasmodium falciparum malaria.",
-    expiryDate: "2027-12-31",
-    warning: "Take with food or milk for optimum absorption. Complete the full dosage course.",
-  },
-  "04-2195": {
-    brandName: "Emzor Paracetamol",
-    genericName: "Paracetamol (Acetaminophen)",
-    nafdacNumber: "04-2195",
-    manufacturer: "Emzor Pharmaceuticals Ind. Ltd, Lagos, Nigeria",
-    dosageForm: "Caplet",
-    strength: "500mg",
-    status: "VERIFIED",
-    activeIngredients: ["Paracetamol 500mg"],
-    indication: "Mild to moderate pain relief and fever reduction.",
-    expiryDate: "2028-06-30",
-    warning: "Do not exceed 4,000mg in 24 hours. Avoid concurrent use with other acetaminophen-containing medications.",
-  },
-  "04-5821": {
-    brandName: "Amoxil 500",
-    genericName: "Amoxicillin Trihydrate",
-    nafdacNumber: "04-5821",
-    manufacturer: "GlaxoSmithKline (GSK) Pharmaceuticals",
-    dosageForm: "Capsule",
-    strength: "500mg",
-    status: "VERIFIED",
-    activeIngredients: ["Amoxicillin 500mg"],
-    indication: "Broad-spectrum bactericidal antibiotic for susceptible bacterial infections.",
-    expiryDate: "2027-09-15",
-    warning: "Contraindicated in penicillin allergy. Prescription only medication.",
-  },
-  "04-9876": {
-    brandName: "Lonart Forte",
-    genericName: "Artemether + Lumefantrine",
-    nafdacNumber: "04-9876",
-    manufacturer: "Bliss GVS Pharma Ltd",
-    dosageForm: "Tablet",
-    strength: "80mg / 480mg",
-    status: "VERIFIED",
-    activeIngredients: ["Artemether 80mg", "Lumefantrine 480mg"],
-    indication: "Artemisinin-based combination therapy for malaria.",
-    expiryDate: "2028-03-31",
-    warning: "Do not use during first trimester of pregnancy unless clinically indicated by physician.",
-  },
-  "04-1189": {
-    brandName: "Augmentin 625",
-    genericName: "Amoxicillin + Clavulanate Potassium",
-    nafdacNumber: "04-1189",
-    manufacturer: "GlaxoSmithKline Consumer Healthcare",
-    dosageForm: "Film-coated Tablet",
-    strength: "500mg / 125mg",
-    status: "VERIFIED",
-    activeIngredients: ["Amoxicillin 500mg", "Clavulanic Acid 125mg"],
-    indication: "Treatment of beta-lactamase producing bacterial infections of the respiratory, urinary, and skin systems.",
-    expiryDate: "2027-11-20",
-    warning: "Take at start of meals to minimize gastrointestinal intolerance.",
-  },
-};
+interface NafdacActorProduct {
+  registrationNumber?: unknown;
+  productName?: unknown;
+  category?: unknown;
+  status?: unknown;
+  marketingCategory?: unknown;
+  manufacturer?: unknown;
+  activeIngredients?: unknown;
+  dosageForm?: unknown;
+  route?: unknown;
+  strength?: unknown;
+  composition?: unknown;
+  expiresAt?: unknown;
+  dataQualityNote?: unknown;
+}
+
+const NAFDAC_ACTOR_ID = "a-g-d~ng-nafdac";
+const MAX_ACTOR_ITEMS = 10;
+
+function asText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number") return String(value);
+  return "";
+}
+
+function normalizeRegistrationNumber(value: string): string {
+  return value.trim().toUpperCase().replace(/\s+/g, "");
+}
+
+function getLagosDate(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function parseActorProduct(product: NafdacActorProduct): DrugVerificationResult | null {
+  const registrationNumber = asText(product.registrationNumber);
+  const productName = asText(product.productName);
+  if (!registrationNumber || !productName) return null;
+
+  const category = asText(product.category);
+  const registryStatus = asText(product.status).toLowerCase();
+  const expiryDate = asText(product.expiresAt);
+  const manufacturerValue = product.manufacturer;
+  const manufacturer =
+    manufacturerValue && typeof manufacturerValue === "object" && "name" in manufacturerValue
+      ? asText(manufacturerValue.name)
+      : asText(manufacturerValue);
+  const activeIngredients = Array.isArray(product.activeIngredients)
+    ? product.activeIngredients.map(asText).filter(Boolean)
+    : typeof product.activeIngredients === "string"
+    ? [product.activeIngredients.trim()].filter(Boolean)
+    : [];
+  const dataQualityNote = asText(product.dataQualityNote);
+  const isExpired = /^\d{4}-\d{2}-\d{2}$/.test(expiryDate) && expiryDate < getLagosDate();
+  const status: DrugVerificationResult["status"] =
+    !category.toLowerCase().includes("drug")
+      ? "NOT_FOUND"
+      : isExpired
+      ? "EXPIRED"
+      : registryStatus === "active"
+      ? "VERIFIED"
+      : registryStatus === "inactive"
+      ? "INACTIVE"
+      : "NOT_FOUND";
+
+  const registryDetails = [
+    category ? `NAFDAC category: ${category}` : "",
+    asText(product.marketingCategory)
+      ? `Marketing category: ${asText(product.marketingCategory)}`
+      : "",
+    asText(product.route) ? `Route: ${asText(product.route)}` : "",
+    asText(product.composition) ? `Composition: ${asText(product.composition)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" • ");
+
+  const warningParts: string[] = [];
+  if (status === "INACTIVE") {
+    warningParts.push("The NAFDAC Greenbook lists this registration as inactive.");
+  } else if (status === "EXPIRED") {
+    warningParts.push("This registration is expired or past its listed expiry date.");
+  } else if (status === "NOT_FOUND") {
+    warningParts.push("This record is not an active drug registration in the NAFDAC Greenbook.");
+  }
+  if (dataQualityNote) {
+    warningParts.push(`NAFDAC data quality note: ${dataQualityNote}`);
+  }
+  if (status === "VERIFIED") {
+    warningParts.push(
+      "An active registry match confirms the registration record only; it cannot authenticate the physical package, batch, or contents."
+    );
+  }
+
+  return {
+    brandName: productName,
+    genericName: activeIngredients.join(", ") || "Active ingredients not listed",
+    nafdacNumber: registrationNumber,
+    manufacturer: manufacturer || "Not listed in the registry",
+    dosageForm: asText(product.dosageForm) || "Not listed",
+    strength: asText(product.strength) || "Not listed",
+    status,
+    activeIngredients,
+    registryDetails: registryDetails || "No additional product details were provided by the registry.",
+    ...(expiryDate ? { expiryDate } : {}),
+    ...(warningParts.length ? { warning: warningParts.join(" ") } : {}),
+  };
+}
 
 export async function verifyDrugByNafdac(nafdacNumberInput: string) {
   const user = await getCurrentUser();
   if (!user) throw new Error("Unauthorized. Please sign in to verify medication.");
 
-  const cleanNafdac = nafdacNumberInput.trim().toUpperCase();
+  const cleanNafdac = normalizeRegistrationNumber(nafdacNumberInput);
   if (!cleanNafdac) throw new Error("NAFDAC registration number is required.");
-
-  let drugData: DrugVerificationResult | null = null;
-
-  if (process.env.EMDEX_API_KEY) {
-    try {
-      const response = await axios.get(
-        `https://sandbox.emdexapi.com/api/v1/brand/search`,
-        {
-          params: { nafdac: cleanNafdac },
-          headers: { Authorization: `Bearer ${process.env.EMDEX_API_KEY}` },
-          timeout: 4000,
-        }
-      );
-      if (response.data?.data) {
-        const item = response.data.data;
-        drugData = {
-          brandName: item.brand_name || item.name || "Verified Pharmaceutical",
-          genericName: item.generic_name || "Official Registered Drug",
-          nafdacNumber: cleanNafdac,
-          manufacturer: item.manufacturer || "Certified Manufacturer",
-          dosageForm: item.dosage_form || "Tablet/Capsule",
-          strength: item.strength || "Standard",
-          status: "VERIFIED",
-          activeIngredients: item.active_ingredients ? [item.active_ingredients] : ["Standard Registered Formulation"],
-          indication: item.indication || "Approved for human clinical consumption.",
-        };
-      }
-    } catch (err: unknown) {
-      console.warn("EMDEX API query failed or timed out:", err instanceof Error ? err.message : err);
-    }
+  if (cleanNafdac.length > 40 || !/^[A-Z0-9][A-Z0-9/-]*$/.test(cleanNafdac)) {
+    throw new Error("Enter a valid NAFDAC registration number.");
   }
 
-  if (!drugData) {
-    const matched = LOCAL_NAFDAC_REGISTRY[cleanNafdac] || LOCAL_NAFDAC_REGISTRY[cleanNafdac.replace(/[^a-zA-Z0-9-]/g, "")];
-    if (matched) {
-      drugData = matched;
-    } else {
-      const isFormatValid = /^[A-Z0-9]{2}-[0-9]{4,6}$/i.test(cleanNafdac);
-      if (isFormatValid) {
-        drugData = {
-          brandName: `Pharmaceutical Compound (${cleanNafdac})`,
-          genericName: "Generic Healthcare Formulation",
-          nafdacNumber: cleanNafdac,
-          manufacturer: "Verified National Pharmaceutical Producer",
-          dosageForm: "Oral Dosage Form",
-          strength: "Standard Clinical Dose",
-          status: "VERIFIED",
-          activeIngredients: ["Approved Active Pharmaceutical Ingredient (API)"],
-          indication: "Verified regulatory registry entry. Confirm exact label dosage with your doctor.",
-          warning: "Always inspect physical packaging tamper seal before consumption.",
-        };
-      } else {
-        drugData = {
-          brandName: "Unregistered or Invalid Code",
-          genericName: "Unknown Substance",
-          nafdacNumber: cleanNafdac,
-          manufacturer: "Unverified / Unregistered Manufacturer",
-          dosageForm: "Unknown",
-          strength: "Unknown",
-          status: "COUNTERFEIT",
-          activeIngredients: ["Unverified"],
-          indication: "Warning: This NAFDAC number was not found in the verified registry.",
-          warning: "DANGER: High probability of counterfeit medication. Do not consume without medical verification.",
-        };
-      }
-    }
+  const apiToken = process.env.APIFY_API_TOKEN;
+  if (!apiToken) {
+    throw new Error("NAFDAC verification is not configured. Set APIFY_API_TOKEN on the server.");
   }
 
-  revalidatePath("/patient");
-  return { success: true, data: drugData };
+  let actorData: unknown;
+  try {
+    const actorResponse = await axios.post<unknown[]>(
+      `https://api.apify.com/v2/acts/${NAFDAC_ACTOR_ID}/run-sync-get-dataset-items`,
+      {
+        category: "drugs",
+        registrationNumber: cleanNafdac,
+        includeManufacturer: true,
+        maxItems: MAX_ACTOR_ITEMS,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          "Content-Type": "application/json",
+        },
+        params: {
+          clean: true,
+          format: "json",
+          limit: MAX_ACTOR_ITEMS,
+          maxItems: MAX_ACTOR_ITEMS,
+          maxTotalChargeUsd: 0.02,
+          timeout: 180,
+        },
+        timeout: 190_000,
+      }
+    );
+    actorData = actorResponse.data;
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error)) {
+      const status = error.response?.status;
+      console.error("[NAFDAC Apify] Actor request failed.", {
+        status,
+        code: error.code,
+      });
+      if (status === 401 || status === 403) {
+        throw new Error("NAFDAC verification could not authenticate with Apify. Check the server API token.");
+      }
+      if (status === 429) {
+        throw new Error("NAFDAC verification is temporarily rate-limited. Please try again shortly.");
+      }
+      if (status === 408 || status === 504 || error.code === "ECONNABORTED") {
+        throw new Error("NAFDAC verification took too long. Please try again.");
+      }
+      throw new Error("Unable to reach the NAFDAC registry through Apify. Please try again later.");
+    }
+
+    console.error("[NAFDAC Apify] Unexpected actor request failure.");
+    throw new Error("NAFDAC verification is currently unavailable. Please try again later.");
+  }
+
+  if (!Array.isArray(actorData)) {
+    throw new Error("The NAFDAC registry returned an unexpected response.");
+  }
+
+  const actorItems: unknown[] = actorData;
+  const exactMatches = actorItems
+    .filter(
+      (item): item is NafdacActorProduct =>
+        typeof item === "object" &&
+        item !== null &&
+        normalizeRegistrationNumber(asText((item as NafdacActorProduct).registrationNumber)) ===
+          cleanNafdac
+    )
+    .map(parseActorProduct)
+    .filter((item): item is DrugVerificationResult => item !== null);
+
+  const drugRecords = exactMatches.filter(
+    (item) => item.status !== "NOT_FOUND"
+  );
+  const result =
+    drugRecords.find((item) => item.status === "VERIFIED") ||
+    drugRecords[0] ||
+    exactMatches[0] ||
+    null;
+
+  if (!result) {
+    return {
+      success: true,
+      data: {
+        brandName: "No matching NAFDAC record",
+        genericName: "No exact registration match found",
+        nafdacNumber: cleanNafdac,
+        manufacturer: "Not available",
+        dosageForm: "Not available",
+        strength: "Not available",
+        status: "NOT_FOUND" as const,
+        activeIngredients: [],
+        registryDetails: "No exact match was returned by the NAFDAC Greenbook search.",
+        warning:
+          "No exact registry match was found. This result alone does not prove that a product is counterfeit; confirm the number with NAFDAC or a licensed pharmacist.",
+      },
+    };
+  }
+
+  if (exactMatches.length > 1) {
+    result.warning = [
+      result.warning,
+      `This registration number matches ${exactMatches.length} registry entries; the displayed entry is one of them.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  return { success: true, data: result };
 }
