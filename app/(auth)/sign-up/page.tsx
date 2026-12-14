@@ -26,6 +26,7 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   // Doctor specific fields
   const [dbSpecialties, setDbSpecialties] = useState<string[]>([]);
@@ -51,6 +52,7 @@ export default function SignUpPage() {
     formData.append("phone", phone.trim());
     formData.append("password", password);
     formData.append("role", role);
+    if (termsAccepted) formData.append("termsAccepted", "on");
 
     if (role === "DOCTOR") {
       formData.append("specialty", specialty);
@@ -75,6 +77,10 @@ export default function SignUpPage() {
 
     if (password !== confirmPassword) {
       toast.error("Passwords do not match.");
+      return;
+    }
+    if (!termsAccepted) {
+      toast.error("Please review and accept the Terms and Conditions to continue.");
       return;
     }
 
@@ -230,7 +236,10 @@ export default function SignUpPage() {
         <div className="grid grid-cols-2 gap-2.5 p-1 rounded-xl bg-background/60 border border-emerald-900/30">
           <button
             type="button"
-            onClick={() => setRole("PATIENT")}
+            onClick={() => {
+              setRole("PATIENT");
+              setTermsAccepted(false);
+            }}
             className={`py-2.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
               role === "PATIENT"
                 ? "bg-emerald-600 text-white shadow"
@@ -243,7 +252,10 @@ export default function SignUpPage() {
 
           <button
             type="button"
-            onClick={() => setRole("DOCTOR")}
+            onClick={() => {
+              setRole("DOCTOR");
+              setTermsAccepted(false);
+            }}
             className={`py-2.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
               role === "DOCTOR"
                 ? "bg-emerald-600 text-white shadow"
@@ -448,6 +460,32 @@ export default function SignUpPage() {
               </div>
             </div>
           </div>
+
+          <label className="flex items-start gap-2.5 text-xs leading-relaxed text-gray-300">
+            <input
+              type="checkbox"
+              name="termsAccepted"
+              required
+              checked={termsAccepted}
+              onChange={(event) => setTermsAccepted(event.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+            />
+            <span>
+              I have read and agree to the{" "}
+              <Link
+                href={role === "DOCTOR" ? "/terms#doctors" : "/terms#patients"}
+                target="_blank"
+                className="font-semibold text-emerald-400 underline underline-offset-2"
+              >
+                {role === "DOCTOR" ? "Doctor Terms" : "Patient Terms"}
+              </Link>{" "}
+              and the{" "}
+              <Link href="/refund-policy" target="_blank" className="font-semibold text-emerald-400 underline underline-offset-2">
+                Refund Policy
+              </Link>
+              .
+            </span>
+          </label>
 
           <Button
             type="submit"

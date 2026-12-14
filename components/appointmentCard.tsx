@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   Banknote,
   Calendar,
-  CheckCircle,
   Clock,
   Edit,
   Loader2,
@@ -31,8 +30,9 @@ import {
 } from "./ui/dialog";
 import { useRouter } from "next/navigation";
 import { Textarea } from "./ui/textarea";
-import { cancelAppointment, addAppointmentNotes, markAppointmentCompleted } from "@/actions/patient";
+import { cancelAppointment, addAppointmentNotes } from "@/actions/patient";
 import { formatNaira } from "@/lib/types";
+import DoctorReviewDialog from "./doctorReviewDialog";
 
 export interface Appointment {
   id: string;
@@ -64,6 +64,11 @@ export interface Appointment {
   } | null;
   patientDescription?: string | null;
   notes?: string | null;
+  review?: {
+    id: string;
+    rating: number;
+    comment: string;
+  } | null;
   status: string;
 }
 
@@ -92,12 +97,17 @@ const AppointmentCard: React.FC<Props> = ({
   const [notes, setNotes] = useState(appointment.notes || "");
   const [cancelReason, setCancelReason] = useState("");
   const [showCancelPrompt, setShowCancelPrompt] = useState(false);
+  const [clockNow, setClockNow] = useState(() => Date.now());
 
   const router = useRouter();
   const { loading: cancelLoading, fn: submitCancel, data: cancelData } = useFetch(cancelAppointment);
   const { loading: notesLoading, fn: submitNotes, data: notesData } = useFetch(addAppointmentNotes);
   const { loading: tokenLoading, fn: submitTokenRequest, data: tokenData } = useFetch(generateVideoSession);
-  const { loading: completeLoading, fn: submitMarkCompleted, data: completeData } = useFetch(markAppointmentCompleted);
+
+  useEffect(() => {
+    const interval = setInterval(() => setClockNow(Date.now()), 15_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const toDate = (value: string | Date): Date =>
     value instanceof Date ? value : new Date(value);
@@ -118,37 +128,17 @@ const AppointmentCard: React.FC<Props> = ({
     }
   };
 
-  const handleMarkComplete = async () => {
-    if (completeLoading) return;
-    if (window.confirm("Are you sure you want to mark this appointment as completed?")) {
-      const formData = new FormData();
-      formData.append("appointmentId", appointment.id);
-      await submitMarkCompleted(formData);
-    }
-  };
-
-  useEffect(() => {
-    if (completeData?.success) {
-      toast.success("Appointment marked as completed");
-      setOpen(false);
-      router.refresh();
-    }
-  }, [completeData, router]);
-
-  const markCompleted = () => {
-    if (userRole !== "DOCTOR" || appointment.status !== "SCHEDULED") return false;
-    const now = new Date();
-    const appointmentEndTime = toDate(appointment.endTime);
-    return now >= appointmentEndTime;
-  };
+  const hasEnded =
+    appointment.status === "SCHEDULED" && clockNow >= toDate(appointment.endTime).getTime();
+  const displayStatus = hasEnded ? "COMPLETED" : appointment.status;
 
   const isAppointmentActive = () => {
-    const now = new Date();
-    const appointmentTime = toDate(appointment.startTime);
-    const appointmentEndTime = toDate(appointment.endTime);
+    const appointmentTime = toDate(appointment.startTime).getTime();
+    const appointmentEndTime = toDate(appointment.endTime).getTime();
     return (
-      (appointmentTime.getTime() - now.getTime() <= 30 * 60 * 1000 && now < appointmentTime) ||
-      (now >= appointmentTime && now <= appointmentEndTime)
+      appointment.status === "SCHEDULED" &&
+      clockNow >= appointmentTime - 5 * 60 * 1000 &&
+      clockNow <= appointmentEndTime
     );
   };
 
@@ -267,14 +257,14 @@ const AppointmentCard: React.FC<Props> = ({
                 <Badge
                   variant={"outline"}
                   className={`text-[10px] ${
-                    appointment.status === "COMPLETED"
+                    displayStatus === "COMPLETED"
                       ? "bg-emerald-900/20 border-emerald-900/30 text-emerald-400"
                       : isCanceled
                       ? "bg-red-900/20 border-red-900/30 text-red-400"
                       : "bg-amber-900/20 border-amber-900/30 text-amber-400"
                   }`}
                 >
-                  {appointment.status}
+                  {displayStatus}
                 </Badge>
 
                 {isCanceled && appointment.refundStatus === "PENDING" && (
@@ -286,24 +276,6 @@ const AppointmentCard: React.FC<Props> = ({
               </div>
 
               <div className="flex gap-2 flex-wrap">
-                {markCompleted() && (
-                  <Button
-                    size={"sm"}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-xs text-white"
-                    disabled={completeLoading}
-                    onClick={handleMarkComplete}
-                  >
-                    {completeLoading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <>
-                        <CheckCircle className="h-3.5 w-3.5 mr-1" />
-                        Complete
-                      </>
-                    )}
-                  </Button>
-                )}
-
                 <Button
                   size={"sm"}
                   variant="outline"
@@ -352,7 +324,7 @@ const AppointmentCard: React.FC<Props> = ({
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-white">Appointment Details</DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              {appointment.status === "SCHEDULED" ? "Manage your upcoming appointment" : "View appointment record"}
+              {displayStatus === "SCHEDULED" ? "Manage your upcoming appointment" : "View appointment record"}
             </DialogDescription>
           </DialogHeader>
 
@@ -429,7 +401,7 @@ const AppointmentCard: React.FC<Props> = ({
               </div>
             )}
 
-            {appointment.status === "SCHEDULED" && (
+            {displayStatus === "SCHEDULED" && (
               <div className="space-y-2">
                 <h4 className="text-xs font-medium text-muted-foreground">Video Consultation Room</h4>
                 <Button
@@ -447,7 +419,7 @@ const AppointmentCard: React.FC<Props> = ({
                       <Video className="h-4 w-4 mr-2" />
                       {isAppointmentActive()
                         ? "Join Video Consultation"
-                        : "Room opens 30 mins before scheduled time"}
+                        : "Room opens 5 minutes before scheduled time"}
                     </>
                   )}
                 </Button>
@@ -456,7 +428,9 @@ const AppointmentCard: React.FC<Props> = ({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-medium text-muted-foreground">Doctor Clinical Notes</h4>
+                <h4 className="text-xs font-medium text-muted-foreground">
+                  {displayStatus === "COMPLETED" ? "Consultation Summary" : "Doctor Clinical Notes"}
+                </h4>
                 {userRole === "DOCTOR" && action !== "notes" && !isCanceled && (
                   <Button
                     variant={"ghost"}
@@ -507,14 +481,35 @@ const AppointmentCard: React.FC<Props> = ({
                   {appointment.notes ? (
                     <p className="text-white whitespace-pre-line">{appointment.notes}</p>
                   ) : (
-                    <p className="text-muted-foreground italic">No clinical notes added yet.</p>
+                    <p className="text-muted-foreground italic">
+                      {displayStatus === "COMPLETED"
+                        ? "No consultation summary has been added yet."
+                        : "No clinical notes added yet."}
+                    </p>
                   )}
                 </div>
               )}
             </div>
 
+            {userRole === "PATIENT" &&
+              displayStatus === "COMPLETED" &&
+              appointment.isPaid &&
+              appointment.videoSessionId &&
+              appointment.doctor && (
+                <div className="rounded-lg border border-emerald-900/30 bg-emerald-950/20 p-3">
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    How was your consultation? Share feedback with other patients.
+                  </p>
+                  <DoctorReviewDialog
+                    appointmentId={appointment.id}
+                    doctorName={appointment.doctor.name || "Doctor"}
+                    review={appointment.review}
+                  />
+                </div>
+              )}
+
             {/* Doctor/Patient Cancellation Reason Form */}
-            {showCancelPrompt && appointment.status === "SCHEDULED" && (
+            {showCancelPrompt && displayStatus === "SCHEDULED" && (
               <div className="p-3.5 rounded-xl bg-red-950/30 border border-red-800/50 space-y-2.5">
                 <p className="text-xs font-semibold text-red-300">
                   {userRole === "DOCTOR"
@@ -555,7 +550,7 @@ const AppointmentCard: React.FC<Props> = ({
           </div>
 
           <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-between gap-2 pt-2 border-t border-muted/30">
-            {appointment.status === "SCHEDULED" && !showCancelPrompt && (
+            {displayStatus === "SCHEDULED" && !showCancelPrompt && (
               <Button
                 variant={"outline"}
                 size={"sm"}

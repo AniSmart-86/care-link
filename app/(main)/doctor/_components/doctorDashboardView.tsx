@@ -93,10 +93,10 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
   }, []);
 
   const upcomingAppointments = appointments.filter(
-    (a) => a.status === "SCHEDULED" && new Date(a.endTime) >= new Date()
+    (a) => a.status === "SCHEDULED" && new Date(a.endTime).getTime() > clockNow
   );
   const completedAppointments = appointments.filter(
-    (a) => a.status === "COMPLETED" || (a.status === "SCHEDULED" && new Date(a.endTime) < new Date())
+    (a) => a.status === "COMPLETED" || (a.status === "SCHEDULED" && new Date(a.endTime).getTime() <= clockNow)
   );
 
   const activeNow = upcomingAppointments.find((a) => {
@@ -106,8 +106,8 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
   });
 
   const filteredAppointments = appointments.filter((a) => {
-    if (filter === "UPCOMING") return a.status === "SCHEDULED" && new Date(a.endTime) >= new Date();
-    if (filter === "COMPLETED") return a.status === "COMPLETED" || (a.status === "SCHEDULED" && new Date(a.endTime) < new Date());
+    if (filter === "UPCOMING") return a.status === "SCHEDULED" && new Date(a.endTime).getTime() > clockNow;
+    if (filter === "COMPLETED") return a.status === "COMPLETED" || (a.status === "SCHEDULED" && new Date(a.endTime).getTime() <= clockNow);
     if (filter === "CANCELED") return a.status === "CANCELED";
     return true;
   });
@@ -414,8 +414,18 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
                           <p className="font-bold text-white text-sm">{apt.patient?.name || "Patient"}</p>
                           <p className="text-muted-foreground">{apt.patient?.email}</p>
                         </div>
-                        <Badge variant="outline" className="text-[10px]">
-                          {apt.status}
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] ${
+                            apt.status === "COMPLETED" ||
+                            (apt.status === "SCHEDULED" && new Date(apt.endTime).getTime() <= clockNow)
+                              ? "text-emerald-400 border-emerald-800/40"
+                              : ""
+                          }`}
+                        >
+                          {apt.status === "SCHEDULED" && new Date(apt.endTime).getTime() <= clockNow
+                            ? "COMPLETED"
+                            : apt.status}
                         </Badge>
                       </div>
 
@@ -438,7 +448,10 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
                       )}
 
                       <div className="flex gap-2 pt-1">
-                        {apt.status === "SCHEDULED" && apt.videoSessionId && apt.videoSessionToken && (
+                        {apt.status === "SCHEDULED" &&
+                          new Date(apt.endTime).getTime() > clockNow &&
+                          apt.videoSessionId &&
+                          apt.videoSessionToken && (
                           <Button asChild size="sm" className="flex-1 h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs">
                             <Link href={`/video-call?sessionId=${apt.videoSessionId}&token=${apt.videoSessionToken}&appointmentId=${apt.id}`}>
                               <Video className="h-3.5 w-3.5 mr-1.5" /> Join Video
@@ -494,7 +507,9 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap space-y-1">
                             <Badge variant="outline" className="text-[10px] block w-fit">
-                              {apt.status}
+                              {apt.status === "SCHEDULED" && new Date(apt.endTime).getTime() <= clockNow
+                                ? "COMPLETED"
+                                : apt.status}
                             </Badge>
                             {apt.status === "CANCELED" && apt.refundStatus === "PENDING" && (
                               <Badge className="bg-amber-600 text-white text-[10px] block w-fit">
@@ -512,7 +527,10 @@ export const DoctorDashboardView: React.FC<DoctorDashboardViewProps> = ({
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap text-right">
                             <div className="flex items-center justify-end gap-1.5">
-                              {apt.status === "SCHEDULED" && apt.videoSessionId && apt.videoSessionToken && (
+                              {apt.status === "SCHEDULED" &&
+                                new Date(apt.endTime).getTime() > clockNow &&
+                                apt.videoSessionId &&
+                                apt.videoSessionToken && (
                                 <Button asChild size="sm" className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
                                   <Link href={`/video-call?sessionId=${apt.videoSessionId}&token=${apt.videoSessionToken}&appointmentId=${apt.id}`}>
                                     <Video className="h-3 w-3 mr-1" /> Video

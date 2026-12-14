@@ -14,6 +14,16 @@ export async function getPatientAppointments() {
     const user = await getCurrentUser();
     if (!user) throw new Error("Unauthorized");
 
+    await db.appointment.updateMany({
+      where: {
+        patientId: user.id,
+        isPaid: true,
+        status: "SCHEDULED",
+        endTime: { lte: new Date() },
+      },
+      data: { status: "COMPLETED" },
+    });
+
     const appointments = await db.appointment.findMany({
       where: { patientId: user.id, isPaid: true },
       include: {
@@ -97,8 +107,11 @@ export async function submitDoctorReview(formData: FormData) {
       id: appointmentId,
       patientId: user.id,
       isPaid: true,
-      status: "COMPLETED",
       videoSessionId: { not: null },
+      OR: [
+        { status: "COMPLETED" },
+        { status: "SCHEDULED", endTime: { lte: new Date() } },
+      ],
     },
     select: { id: true, doctorId: true },
   });
@@ -127,6 +140,16 @@ export async function submitDoctorReview(formData: FormData) {
 export async function getDoctorAppointment(statusFilter?: "ALL" | "SCHEDULED" | "COMPLETED") {
   const user = await getCurrentUser();
   if (!user || user.role !== "DOCTOR") throw new Error("Unauthorized");
+
+  await db.appointment.updateMany({
+    where: {
+      doctorId: user.id,
+      isPaid: true,
+      status: "SCHEDULED",
+      endTime: { lte: new Date() },
+    },
+    data: { status: "COMPLETED" },
+  });
 
   const whereClause: Prisma.AppointmentWhereInput = { doctorId: user.id, isPaid: true };
   if (statusFilter && statusFilter !== "ALL") {
@@ -162,6 +185,9 @@ export async function cancelAppointment(formData: FormData) {
     include: { patient: true, doctor: true },
   });
   if (!appointment) throw new Error("Appointment not found");
+  if (appointment.status !== "SCHEDULED" || appointment.endTime <= new Date()) {
+    throw new Error("Only upcoming appointments can be cancelled.");
+  }
 
   if (appointment.doctorId !== user.id && appointment.patientId !== user.id && user.role !== "ADMIN") {
     throw new Error("You are not authorized to cancel this appointment");

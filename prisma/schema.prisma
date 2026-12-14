@@ -25,6 +25,8 @@ model User {
   // Password reset flow
   resetPasswordToken   String?
   resetPasswordExpires DateTime?
+  termsAcceptedAt      DateTime?
+  termsVersion         String?
 
   // Doctor consultation fees & financials
   consultationFee    Float?              @default(10000)
@@ -71,6 +73,8 @@ model PendingRegistration {
   consultationFee Float?
   credentialUrl   String?
   description     String?  @db.Text
+  termsAcceptedAt DateTime?
+  termsVersion    String?
   otpHash         String   @db.VarChar(64)
   otpExpiresAt    DateTime
   sentAt          DateTime @default(now())

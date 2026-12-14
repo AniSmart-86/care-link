@@ -20,6 +20,7 @@ import { revalidatePath } from "next/cache";
 const OTP_EXPIRY_MS = 10 * 60 * 1000;
 const OTP_RESEND_DELAY_MS = 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
+const CURRENT_TERMS_VERSION = "2026-12-14";
 
 function hashRegistrationOtp(email: string, otp: string) {
   const secret = process.env.EMAIL_OTP_SECRET || process.env.SESSION_SECRET;
@@ -56,6 +57,7 @@ export async function requestRegistrationOtpAction(formData: FormData) {
     const email = getString(formData, "email").trim().toLowerCase();
     const password = getString(formData, "password");
     const roleInput = getString(formData, "role").toUpperCase();
+    const termsAccepted = getString(formData, "termsAccepted") === "on";
     const phone = getOptionalString(formData, "phone")?.trim() || null;
     const imageUrl = getOptionalString(formData, "imageUrl")?.trim() || null;
 
@@ -68,8 +70,11 @@ export async function requestRegistrationOtpAction(formData: FormData) {
     if (password.length < 6 || password.length > 128) {
       return { success: false, message: "Password must be between 6 and 128 characters long." };
     }
-    if (phone && phone.length > 30) {
-      return { success: false, message: "Phone number must be 30 characters or fewer." };
+    if (!termsAccepted) {
+      return { success: false, message: "You must accept the Terms and Conditions before registering." };
+    }
+    if (phone && phone.length > 11) {
+      return { success: false, message: "Phone number must be 11 characters or fewer." };
     }
 
     if (roleInput !== "DOCTOR" && roleInput !== "PATIENT") {
@@ -138,6 +143,8 @@ export async function requestRegistrationOtpAction(formData: FormData) {
       credentialUrl: role === "DOCTOR" ? credentialUrl : null,
       description: role === "DOCTOR" ? description : null,
       otpHash,
+      termsAcceptedAt: now,
+      termsVersion: CURRENT_TERMS_VERSION,
       otpExpiresAt: new Date(now.getTime() + OTP_EXPIRY_MS),
       sentAt: now,
       attempts: 0,
@@ -218,6 +225,12 @@ export async function verifyRegistrationOtpAction(formData: FormData) {
     if (!pending) {
       return { success: false, message: "No pending registration was found. Please start again." };
     }
+    if (!pending.termsAcceptedAt || pending.termsVersion !== CURRENT_TERMS_VERSION) {
+      return {
+        success: false,
+        message: "Please restart registration and accept the current Terms and Conditions before verifying.",
+      };
+    }
     if (pending.otpExpiresAt <= new Date()) {
       return { success: false, message: "This code has expired. Request a new verification code." };
     }
@@ -258,6 +271,8 @@ export async function verifyRegistrationOtpAction(formData: FormData) {
           imageUrl: pending.role === "DOCTOR" ? pending.imageUrl : null,
           password: pending.passwordHash,
           role: pending.role,
+          termsAcceptedAt: pending.termsAcceptedAt,
+          termsVersion: pending.termsVersion,
           failedLoginAttempts: 0,
           verificationStatus: pending.role === "DOCTOR" ? "PENDING" : "VERIFIED",
           consultationFee: pending.role === "DOCTOR" ? pending.consultationFee ?? 15000 : 0,

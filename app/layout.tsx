@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import Header from "@/components/header";
 import { Toaster } from "@/components/ui/sonner";
 import ScrollToTopButton from "@/components/scrollOnTop";
+import SiteFooter from "@/components/siteFooter";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -78,11 +79,7 @@ export default function RootLayout({
           <main className="min-h-screen">{children}</main>
           <Toaster richColors position={"top-center"} />
           <ScrollToTopButton />
-          <footer className="bg-muted/40 border-t border-emerald-950/40 py-8 text-center text-xs text-muted-foreground">
-            <div className="container mx-auto px-4">
-              <p>© {new Date().getFullYear()} NdụLinka Healthcare Platform. All medical data is strictly confidential.</p>
-            </div>
-          </footer>
+          <SiteFooter />
         </ThemeProvider>
       </body>
     </html>
