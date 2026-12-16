@@ -1,9 +1,7 @@
 "use server";
 
 import { getCurrentUser } from "@/lib/auth";
-import { verifyNafdacDrug, type DrugVerificationResult } from "@/lib/nafdac";
-
-export type { DrugVerificationResult };
+import { verifyNafdacDrug } from "@/lib/nafdac";
 
 export async function verifyDrugByNafdac(nafdacNumberInput: string) {
   const user = await getCurrentUser();

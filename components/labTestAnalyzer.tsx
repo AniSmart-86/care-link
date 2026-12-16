@@ -14,11 +14,11 @@ import {
   Camera,
   CheckCircle2,
   FileImage,
+  FileText,
   FlaskConical,
   HeartPulse,
   Lightbulb,
   Loader2,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -67,7 +67,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
   const handleFileSelected = (file?: File) => {
     if (!file) return;
     if (file.size > 6 * 1024 * 1024) {
-      toast.error("Please upload an image smaller than 6MB.");
+      toast.error("Please upload a file smaller than 6MB.");
       return;
     }
 
@@ -89,7 +89,12 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
     const reader = new FileReader();
     reader.onload = () => {
       setImagePreview(String(reader.result || ""));
-      toast.success("Lab image attached and ready for AI analysis!");
+      const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+      toast.success(
+        isPdf
+          ? "Lab PDF attached and ready for AI analysis!"
+          : "Lab image attached and ready for AI analysis!"
+      );
     };
     reader.readAsDataURL(file);
   };
@@ -224,7 +229,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
             <input
               ref={uploadInputRef}
               type="file"
-              accept="image/*,.txt,.csv"
+              accept="image/*,.pdf,.txt,.csv"
               className="hidden"
               onChange={(e) => handleFileSelected(e.target.files?.[0])}
             />
@@ -246,7 +251,7 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
               className="h-14 border-emerald-900/40 bg-background/60 hover:bg-muted/40 text-gray-200 flex items-center justify-center gap-2.5 text-sm font-semibold"
             >
               <Upload className="h-5 w-5 text-emerald-400" />
-              <span>Upload Report Image</span>
+              <span>Upload Photo / PDF</span>
             </Button>
           </div>
 
@@ -283,21 +288,31 @@ export const LabTestAnalyzer: React.FC<LabTestAnalyzerProps> = ({ onAnalysisSave
             </div>
           )}
 
-          {/* Attached Image Preview */}
+          {/* Attached File Preview */}
           {imagePreview && (
             <div className="relative p-3 rounded-xl bg-background/70 border border-emerald-800/40 flex items-center gap-3">
-            
-              <img
-                src={imagePreview}
-                alt="Lab result preview"
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-emerald-900/40 shrink-0"
-              />
+              {imagePreview.startsWith("data:application/pdf") ? (
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg border border-emerald-900/40 bg-emerald-950/40 flex items-center justify-center text-emerald-400 shrink-0">
+                  <FileText className="h-8 w-8" />
+                </div>
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={imagePreview}
+                  alt="Lab result preview"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg object-cover border border-emerald-900/40 shrink-0"
+                />
+              )}
               <div className="flex-1 min-w-0">
                 <p className="text-xs sm:text-sm font-semibold text-white truncate flex items-center gap-1.5">
-                  <FileImage className="h-4 w-4 text-emerald-400 shrink-0" />
-                  {fileName || "Attached Lab Image"}
+                  {imagePreview.startsWith("data:application/pdf") ? (
+                    <FileText className="h-4 w-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <FileImage className="h-4 w-4 text-emerald-400 shrink-0" />
+                  )}
+                  {fileName || "Attached Lab Report"}
                 </p>
-                <p className="text-[11px] text-emerald-400 mt-0.5">Ready for AI visual reading</p>
+                <p className="text-[11px] text-emerald-400 mt-0.5">Ready for AI reading &amp; analysis</p>
               </div>
               <Button
                 type="button"

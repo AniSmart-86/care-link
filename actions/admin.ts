@@ -278,10 +278,7 @@ export async function updateDoctorsStatus(formData: FormData) {
   let emailSent: boolean | null = null;
   let emailError: string | undefined;
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://ndulinka.com").replace(/\/+$/, "");
-  const whatsappCommunityUrl =
-    process.env.DOCTOR_COMMUNITY_WHATSAPP_URL ||
-    process.env.NEXT_PUBLIC_DOCTOR_COMMUNITY_WHATSAPP_URL ||
-    "https://chat.whatsapp.com/YOUR_DOCTORS_COMMUNITY_INVITE";
+  const whatsappCommunityUrl = "https://chat.whatsapp.com/Iyf67zivgUOFj599pTHqZN";
 
   if (status === "VERIFIED" && doctor.verificationStatus !== "VERIFIED") {
     const name = doctor.name || "Doctor";
