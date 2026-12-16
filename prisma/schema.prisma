@@ -37,6 +37,7 @@ model User {
   credentialUrl      String?
   description        String?             @db.Text
   verificationStatus VerificationStatus? @default(PENDING)
+  verificationRejectionReason String?    @db.Text
 
   patientAppointments Appointment[]          @relation("PatientAppointments")
   doctorAppointments  Appointment[]          @relation("DoctorAppointments")

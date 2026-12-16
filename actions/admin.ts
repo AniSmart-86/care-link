@@ -6,7 +6,7 @@ import { sendEmail } from "@/lib/mail";
 import { formatNaira } from "@/lib/types";
 import type { $Enums, Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { getString, getBoolean } from "@/lib/utils/form";
+import { getString, getOptionalString, getBoolean } from "@/lib/utils/form";
 
 export async function isAdmin(): Promise<boolean> {
   const user = await getCurrentUser();
@@ -58,10 +58,32 @@ export async function getPendingDoctors() {
   if (!(await isAdmin())) throw new Error("Unauthorized");
 
   const doctors = await db.user.findMany({
-    where: { role: "DOCTOR", verificationStatus: "PENDING" },
-    orderBy: { createdAt: "desc" },
+    where: { role: "DOCTOR", verificationStatus: { in: ["PENDING", "REJECTED"] } },
+    orderBy: [{ verificationStatus: "asc" }, { updatedAt: "desc" }],
   });
-  return { doctors };
+  let reasonByDoctorId = new Map<string, string | null>();
+  if (doctors.length) {
+    try {
+      const rejectionReasons = await db.$queryRaw<
+        Array<{ id: string; verificationRejectionReason: string | null }>
+      >`
+        SELECT "id", "verificationRejectionReason"
+        FROM "User"
+        WHERE "role" = 'DOCTOR' AND "verificationStatus" = 'REJECTED'
+      `;
+      reasonByDoctorId = new Map(
+        rejectionReasons.map(({ id, verificationRejectionReason }) => [id, verificationRejectionReason])
+      );
+    } catch {
+      reasonByDoctorId = new Map();
+    }
+  }
+  return {
+    doctors: doctors.map((doctor) => ({
+      ...doctor,
+      verificationRejectionReason: reasonByDoctorId.get(doctor.id) || null,
+    })),
+  };
 }
 
 export async function getVerifiedDoctors() {
@@ -223,21 +245,133 @@ export async function updateDoctorsStatus(formData: FormData) {
 
   const doctorId = getString(formData, "doctorId");
   const status = getString(formData, "status");
+  const rejectionReason = getOptionalString(formData, "rejectionReason") || "";
 
   const allowed: $Enums.VerificationStatus[] = ["VERIFIED", "REJECTED"];
   if (!allowed.includes(status as $Enums.VerificationStatus)) {
     throw new Error("Invalid status");
   }
+  if (status === "REJECTED" && rejectionReason.length < 5) {
+    throw new Error("Add a rejection reason of at least 5 characters.");
+  }
+  if (rejectionReason.length > 2000) {
+    throw new Error("The rejection reason cannot exceed 2,000 characters.");
+  }
 
-  await db.user.update({
-    where: { id: doctorId },
-    data: { verificationStatus: status as $Enums.VerificationStatus },
+  const doctor = await db.user.findUnique({ where: { id: doctorId } });
+  if (!doctor || doctor.role !== "DOCTOR") {
+    throw new Error("Doctor application not found.");
+  }
+
+  await db.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: doctorId },
+      data: { verificationStatus: status as $Enums.VerificationStatus },
+    });
+    await tx.$executeRaw`
+      UPDATE "User"
+      SET "verificationRejectionReason" = ${status === "REJECTED" ? rejectionReason : null}
+      WHERE "id" = ${doctorId}
+    `;
   });
+
+  let emailSent: boolean | null = null;
+  let emailError: string | undefined;
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://ndulinka.com").replace(/\/+$/, "");
+  const whatsappCommunityUrl =
+    process.env.DOCTOR_COMMUNITY_WHATSAPP_URL ||
+    process.env.NEXT_PUBLIC_DOCTOR_COMMUNITY_WHATSAPP_URL ||
+    "https://chat.whatsapp.com/YOUR_DOCTORS_COMMUNITY_INVITE";
+
+  if (status === "VERIFIED" && doctor.verificationStatus !== "VERIFIED") {
+    const name = doctor.name || "Doctor";
+    const emailResult = await sendEmail({
+      to: doctor.email,
+      subject: "Congratulations — Your NduLinka Doctor Account is Approved!",
+      requireDelivery: true,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;padding:28px;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px">
+          <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#059669">NduLinka Telehealth</p>
+          <h1 style="margin:0 0 12px;color:#065f46;font-size:24px">Congratulations, Dr. ${escapeHtml(name)}!</h1>
+          <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#334155">
+            Your medical credentials have been verified and your NduLinka doctor account is now officially <strong>approved and live</strong>. Welcome to our clinical network!
+          </p>
+
+          <div style="margin:20px 0;padding:18px 20px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px">
+            <h2 style="margin:0 0 10px;font-size:16px;color:#065f46">What you can do on the NduLinka platform</h2>
+            <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.7;color:#1e293b">
+              <li><strong>Set your consultation fee &amp; availability:</strong> Define your consultation rate (in ₦) and publish your weekly or daily appointment slots directly from your dashboard.</li>
+              <li><strong>Conduct live video consultations:</strong> Meet patients securely via NduLinka&apos;s built-in video room and review their booking notes ahead of each session.</li>
+              <li><strong>Grow your verified clinician profile:</strong> Patients can discover you in our verified doctors directory by specialty and read verified patient reviews.</li>
+              <li><strong>Track earnings &amp; request bank payouts:</strong> Monitor your completed consultations, gross earnings, and available balance, and withdraw directly to your Nigerian bank account.</li>
+            </ul>
+          </div>
+
+          <p style="margin:22px 0">
+            <a href="${escapeHtml(appUrl)}/doctor" style="display:inline-block;background:#059669;color:#ffffff;padding:12px 22px;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px">Open Your Doctor Dashboard</a>
+          </p>
+
+          <div style="margin:24px 0 16px;padding:18px 20px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:10px">
+            <h2 style="margin:0 0 8px;font-size:16px;color:#047857">Join Our Doctors WhatsApp Community</h2>
+            <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155">
+              Connect with fellow verified NduLinka physicians, get clinical &amp; platform updates quickly, and reach our team for priority clinician support. Please join our official Doctors Community on WhatsApp:
+            </p>
+            <a href="${escapeHtml(whatsappCommunityUrl)}" style="display:inline-block;background:#16a34a;color:#ffffff;padding:11px 20px;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px">Join Doctors WhatsApp Community</a>
+          </div>
+
+          <p style="color:#64748b;font-size:12px;margin-top:26px">
+            Need help getting started? Reply or reach us at <a href="mailto:support@ndulinka.com" style="color:#059669">support@ndulinka.com</a>.<br/>
+            NduLinka Telehealth
+          </p>
+        </div>
+      `,
+    });
+    emailSent = emailResult.success;
+    if (!emailResult.success) {
+      emailError = "Doctor account approved, but the congratulatory email could not be delivered.";
+      console.error("[Admin doctor approval] Email delivery failed.", emailResult.error);
+    }
+  } else if (status === "REJECTED") {
+    const emailResult = await sendEmail({
+      to: doctor.email,
+      subject: "Update about your NduLinka doctor application",
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:28px;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px">
+          <h1 style="color:#0f766e;font-size:22px;margin-top:0">Doctor application update</h1>
+          <p style="font-size:14px;line-height:1.6;color:#334155">Hello Dr. ${escapeHtml(doctor.name || "Applicant")},</p>
+          <p style="font-size:14px;line-height:1.6;color:#334155">We reviewed your doctor credentials and need you to update the following before we can approve your account:</p>
+          <blockquote style="margin:18px 0;padding:14px 18px;border-left:4px solid #f59e0b;background:#fffbeb;color:#334155;font-size:14px;line-height:1.6">${escapeHtml(rejectionReason)}</blockquote>
+          <p style="font-size:14px;line-height:1.6;color:#334155">You can sign in to update your details or upload a clearer certificate and resubmit immediately for review.</p>
+          <p style="margin:22px 0">
+            <a href="${escapeHtml(appUrl)}/doctor/verification" style="display:inline-block;background:#059669;color:#ffffff;padding:12px 20px;text-decoration:none;border-radius:8px;font-weight:600;font-size:14px">Update &amp; Resubmit Application</a>
+          </p>
+          <p style="color:#64748b;font-size:12px;margin-top:28px">NduLinka Telehealth</p>
+        </div>
+      `,
+    });
+    if (!emailResult.success) {
+      console.error("[Admin doctor rejection] Email delivery failed.", emailResult.error);
+    }
+  }
 
   revalidatePath("/admin");
   revalidatePath("/doctors");
   revalidatePath("/doctor");
-  return { success: true };
+  revalidatePath("/doctor/verification");
+  return { success: true, emailSent, emailError };
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character];
+  });
 }
 
 export async function updateDoctorsActiveStatus(formData: FormData) {

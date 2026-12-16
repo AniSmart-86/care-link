@@ -26,6 +26,7 @@ export interface DoctorSummary {
   id: string;
   name: string | null;
   email: string;
+  phone?: string | null;
   imageUrl?: string | null;
   specialty: string | null;
   experience: number | null;
@@ -35,6 +36,7 @@ export interface DoctorSummary {
   totalEarnings?: number | null;
   availableBalance?: number | null;
   verificationStatus?: string | null;
+  verificationRejectionReason?: string | null;
   averageRating?: number | null;
   reviewCount?: number;
   doctorReviews?: {
@@ -44,6 +46,7 @@ export interface DoctorSummary {
     createdAt: Date | string;
   }[];
   createdAt: Date | string;
+  updatedAt?: Date | string;
   doctorAppointments?: { id: string; status: string; amountPaid: number | null }[];
 }
 

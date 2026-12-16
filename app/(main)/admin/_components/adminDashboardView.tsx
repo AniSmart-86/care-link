@@ -6,14 +6,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import PendingDoctors from "./pendingDoctors";
+import { DoctorCertificateModal } from "./certificatePreview";
+import { Input } from "@/components/ui/input";
 import {
   AlertTriangle,
   Banknote,
   Calendar,
   Check,
   Clock,
+  FileCheck2,
   Loader2,
   RotateCcw,
+  Search,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -67,6 +71,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("pending");
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [verifiedSearch, setVerifiedSearch] = useState("");
+  const [inspectedDoctor, setInspectedDoctor] = useState<DoctorSummary | null>(null);
+
+  const filteredVerifiedDoctors = verifiedDoctors.filter((doc) => {
+    const query = verifiedSearch.trim().toLowerCase();
+    if (!query) return true;
+    return (
+      (doc.name?.toLowerCase().includes(query) ?? false) ||
+      (doc.specialty?.toLowerCase().includes(query) ?? false) ||
+      doc.email.toLowerCase().includes(query)
+    );
+  });
 
   const refundAppointments = appointments.filter(
     (apt) => apt.status === "CANCELED" && apt.refundStatus && apt.refundStatus !== "NONE"
@@ -302,34 +318,58 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         <TabsContent value="doctors">
           <Card className="border-emerald-900/30 bg-muted/20 overflow-hidden">
             <CardHeader>
-              <CardTitle className="text-lg font-bold text-white">Verified Doctors Directory</CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Overview of certified practitioners, consultation fees, and gross earnings.
-              </CardDescription>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-lg font-bold text-white">Verified Doctors Directory</CardTitle>
+                  <CardDescription className="text-xs text-muted-foreground">
+                    Overview of certified practitioners, consultation fees, gross earnings, and stored certificates.
+                  </CardDescription>
+                </div>
+                <div className="relative w-full md:w-72">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Filter by name, specialty, or email..."
+                    value={verifiedSearch}
+                    onChange={(e) => setVerifiedSearch(e.target.value)}
+                    className="pl-9 h-9 bg-background/80 border-emerald-900/40 text-xs sm:text-sm"
+                  />
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y divide-emerald-900/20 md:hidden">
-                {verifiedDoctors.length === 0 ? (
+                {filteredVerifiedDoctors.length === 0 ? (
                   <p className="py-8 px-4 text-center text-xs text-muted-foreground">
-                    No verified doctors yet.
+                    {verifiedSearch ? "No verified doctors match your search." : "No verified doctors yet."}
                   </p>
                 ) : (
-                  verifiedDoctors.map((doc) => (
-                    <div key={doc.id} className="p-4 space-y-2 text-xs">
+                  filteredVerifiedDoctors.map((doc) => (
+                    <div key={doc.id} className="p-4 space-y-2.5 text-xs">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="font-semibold text-white">Dr. {doc.name}</p>
                           <p className="text-emerald-400">{doc.specialty} • {doc.experience} yrs</p>
                         </div>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={processingId === doc.id}
-                          onClick={() => handleSuspendDoctor(doc.id, doc.name || "Specialist")}
-                          className="h-7 text-xs border-red-900/40 text-red-400"
-                        >
-                          Suspend
-                        </Button>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setInspectedDoctor(doc)}
+                            className="h-7 text-xs border-emerald-800/40 text-emerald-300"
+                          >
+                            <FileCheck2 className="h-3.5 w-3.5 mr-1" />
+                            Certificate
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={processingId === doc.id}
+                            onClick={() => handleSuspendDoctor(doc.id, doc.name || "Specialist")}
+                            className="h-7 text-xs border-red-900/40 text-red-400"
+                          >
+                            Suspend
+                          </Button>
+                        </div>
                       </div>
                       <div className="flex items-center justify-between text-gray-300 pt-1">
                         <span>Fee: <strong className="text-white">{formatNaira(doc.consultationFee ?? 10000)}</strong></span>
@@ -349,18 +389,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       <th className="py-3 px-4 font-semibold">Set Fee</th>
                       <th className="py-3 px-4 font-semibold">Gross Earnings</th>
                       <th className="py-3 px-4 font-semibold">Bookings</th>
-                      <th className="py-3 px-4 font-semibold text-right">Action</th>
+                      <th className="py-3 px-4 font-semibold text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-emerald-900/20">
-                    {verifiedDoctors.length === 0 ? (
+                    {filteredVerifiedDoctors.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-8 text-center text-muted-foreground">
-                          No verified doctors yet.
+                          {verifiedSearch ? "No verified doctors match your search." : "No verified doctors yet."}
                         </td>
                       </tr>
                     ) : (
-                      verifiedDoctors.map((doc) => (
+                      filteredVerifiedDoctors.map((doc) => (
                         <tr key={doc.id} className="hover:bg-muted/20">
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <p className="font-semibold text-white">Dr. {doc.name}</p>
@@ -371,7 +411,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             <p className="text-[11px] text-muted-foreground">{doc.experience} yrs</p>
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap font-bold text-white">
-                            {formatNaira(doc.consultationFee ?? 15000)}
+                            {formatNaira(doc.consultationFee ?? 10000)}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap font-bold text-emerald-400">
                             {formatNaira(doc.totalEarnings ?? 0)}
@@ -380,15 +420,26 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             {doc.doctorAppointments?.length || 0}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap text-right">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={processingId === doc.id}
-                              onClick={() => handleSuspendDoctor(doc.id, doc.name || "Specialist")}
-                              className="h-7 text-xs border-red-900/40 text-red-400 hover:bg-red-950/30"
-                            >
-                              Suspend
-                            </Button>
+                            <div className="inline-flex items-center gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setInspectedDoctor(doc)}
+                                className="h-7 text-xs border-emerald-800/40 text-emerald-300 hover:bg-emerald-950/40"
+                              >
+                                <FileCheck2 className="h-3.5 w-3.5 mr-1.5" />
+                                View Certificate
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={processingId === doc.id}
+                                onClick={() => handleSuspendDoctor(doc.id, doc.name || "Specialist")}
+                                className="h-7 text-xs border-red-900/40 text-red-400 hover:bg-red-950/30"
+                              >
+                                Suspend
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -890,6 +941,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </Card>
         </TabsContent>
       </Tabs>
+
+      <DoctorCertificateModal
+        doctor={inspectedDoctor}
+        onClose={() => setInspectedDoctor(null)}
+      />
     </div>
   );
 };

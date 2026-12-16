@@ -9,6 +9,8 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronRight,
+  ExternalLink,
+  FileText,
   History,
   Loader2,
   Pill,
@@ -17,19 +19,19 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { DrugVerificationResult, verifyDrugByNafdac } from "@/actions/drugsverification";
-import useFetch from "@/hooks/useFetch";
+import type { DrugVerificationResult } from "@/lib/nafdac";
 
 
 export const DrugVerification: React.FC = () => {
   const [nafdacNumber, setNafdacNumber] = useState("");
+  const [loading, setLoading] = useState(false);
   const [verificationResult, setVerificationResult] = useState<DrugVerificationResult | null>(null);
   const [history, setHistory] = useState<DrugVerificationResult[]>([]);
 
-  const { loading, fn: runVerification } = useFetch(verifyDrugByNafdac);
-
   const handleVerify = async (e?: React.FormEvent, customCode?: string) => {
     if (e) e.preventDefault();
+    if (loading) return;
+
     const codeToVerify = (customCode || nafdacNumber).trim();
 
     if (!codeToVerify) {
@@ -37,28 +39,41 @@ export const DrugVerification: React.FC = () => {
       return;
     }
 
+    setLoading(true);
     try {
-      const res = await runVerification(codeToVerify);
-      if (res && res.success && res.data) {
-        setVerificationResult(res.data);
-        setHistory((prev) =>
-          [res.data, ...prev.filter((h) => h.nafdacNumber !== res.data.nafdacNumber)].slice(0, 5)
-        );
+      const response = await fetch("/api/drugs/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nafdacNumber: codeToVerify }),
+      });
 
-        if (res.data.status === "VERIFIED") {
-          toast.success(`Active NAFDAC registration found for ${res.data.brandName}.`);
-        } else {
-          toast.error("No active NAFDAC registration was confirmed for this number.");
-        }
+      const res = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        data?: DrugVerificationResult;
+      };
+
+      if (!response.ok || !res.success || !res.data) {
+        toast.error(res.message || "Failed to verify medication.");
+        return;
+      }
+
+      const verifiedData = res.data;
+      setVerificationResult(verifiedData);
+      setHistory((prev) =>
+        [verifiedData, ...prev.filter((h) => h.nafdacNumber !== verifiedData.nafdacNumber)].slice(0, 5)
+      );
+
+      if (verifiedData.status === "VERIFIED") {
+        toast.success(`Active NAFDAC registration found for ${verifiedData.brandName}.`);
+      } else {
+        toast.error("No active NAFDAC registration was confirmed for this number.");
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to verify medication");
+    } finally {
+      setLoading(false);
     }
-  };
-
-  const handleSelectSample = (nafdac: string) => {
-    setNafdacNumber(nafdac);
-    handleVerify(undefined, nafdac);
   };
 
   return (
@@ -174,12 +189,12 @@ export const DrugVerification: React.FC = () => {
           <CardContent className="pt-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs sm:text-sm">
               <div className="p-3 rounded-lg bg-background/50 border border-muted/30">
-                <p className="text-xs text-muted-foreground mb-1">Manufacturer</p>
+                <p className="text-xs text-muted-foreground mb-1">Manufacturer / Applicant</p>
                 <p className="font-medium text-white">{verificationResult.manufacturer}</p>
               </div>
 
               <div className="p-3 rounded-lg bg-background/50 border border-muted/30">
-                <p className="text-xs text-muted-foreground mb-1">Dosage Form & Strength</p>
+                <p className="text-xs text-muted-foreground mb-1">Dosage Form &amp; Strength</p>
                 <p className="font-medium text-white">
                   {verificationResult.dosageForm} • {verificationResult.strength}
                 </p>
@@ -187,9 +202,47 @@ export const DrugVerification: React.FC = () => {
 
               <div className="p-3 rounded-lg bg-background/50 border border-muted/30">
                 <p className="text-xs text-muted-foreground mb-1">Active Formulation</p>
-                <p className="font-medium text-white">{verificationResult.activeIngredients.join(", ")}</p>
+                <p className="font-medium text-white">
+                  {verificationResult.activeIngredients.length > 0
+                    ? verificationResult.activeIngredients.join(", ")
+                    : verificationResult.genericName}
+                </p>
               </div>
             </div>
+
+            {(verificationResult.expiryDate || verificationResult.detailUrl || verificationResult.smpcUrl) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                {verificationResult.expiryDate && (
+                  <span>
+                    Registration Expiry: <strong className="text-white">{verificationResult.expiryDate}</strong>
+                  </span>
+                )}
+                <div className="flex flex-wrap items-center gap-3">
+                  {verificationResult.detailUrl && (
+                    <a
+                      href={verificationResult.detailUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-emerald-400 hover:underline"
+                    >
+                      Official Greenbook Record
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                  {verificationResult.smpcUrl && (
+                    <a
+                      href={verificationResult.smpcUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-emerald-400 hover:underline"
+                    >
+                      <FileText className="h-3 w-3" />
+                      SmPC Leaflet (PDF)
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="p-3.5 rounded-lg bg-background/40 border border-muted/30">
               <p className="text-xs font-semibold text-gray-300 mb-1 flex items-center gap-1.5">

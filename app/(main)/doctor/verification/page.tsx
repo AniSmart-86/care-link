@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/actions/user";
+import { getCurrentUser, getDoctorRejectionReason } from "@/actions/user";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -7,32 +7,42 @@ import {
   Check,
   CheckCircle2,
   Clock3,
-  Mail,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import DoctorResubmissionForm from "./_components/doctorResubmissionForm";
 
 const VerificationPage = async () => {
   const user = await getCurrentUser();
 
-  if (user && user.role === "DOCTOR" && user.verificationStatus === "VERIFIED") {
+  if (!user) {
+    redirect("/sign-in");
+  }
+
+  if (user.role !== "DOCTOR") {
+    redirect("/onboarding");
+  }
+
+  if (user.verificationStatus === "VERIFIED") {
     redirect("/doctor");
   }
 
-  const isRejected = user?.verificationStatus === "REJECTED";
-  const firstName = user?.name?.trim().split(/\s+/)[0] || "Doctor";
+  const isRejected = user.verificationStatus === "REJECTED";
+  const rejectionReason = isRejected ? await getDoctorRejectionReason(user.id) : null;
+  const firstName = user.name?.trim().split(/\s+/)[0] || "Doctor";
+
   const steps = isRejected
     ? [
-        { title: "Application received", detail: "Your documents were submitted.", state: "complete" },
-        { title: "Review completed", detail: "Our team has finished reviewing your application.", state: "complete" },
-        { title: "Discuss next steps", detail: "Contact support for guidance on resolving the decision.", state: "current" },
+        { title: "Application received", detail: "Your initial documents were submitted.", state: "complete" },
+        { title: "Review completed", detail: "Our team requested updates to your credentials.", state: "complete" },
+        { title: "Update & resubmit", detail: "Edit your profile or upload a new certificate below.", state: "current" },
       ]
     : [
         { title: "Application received", detail: "Your documents were submitted.", state: "complete" },
         { title: "Credential review", detail: "Usually completed within 1–2 working days.", state: "current" },
-        { title: "Doctor access", detail: "We’ll notify you when your account is verified.", state: "upcoming" },
+        { title: "Doctor access", detail: "We’ll notify you by email when your account is verified.", state: "upcoming" },
       ];
 
   return (
@@ -61,7 +71,7 @@ const VerificationPage = async () => {
           </div>
 
           <Card className="overflow-hidden border-emerald-900/30 bg-card/95 shadow-2xl shadow-black/20">
-            <div className="grid lg:grid-cols-[0.9fr_1.1fr]">
+            <div className="grid lg:grid-cols-[0.85fr_1.15fr]">
               <section
                 className={`relative overflow-hidden p-6 text-white sm:p-9 lg:p-10 ${
                   isRejected
@@ -94,12 +104,12 @@ const VerificationPage = async () => {
                     {isRejected ? "Action required" : "Application status"}
                   </p>
                   <h1 className="max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
-                    {isRejected ? "Your application needs attention" : "We’re reviewing your credentials"}
+                    {isRejected ? "Your application needs updates" : "We’re reviewing your credentials"}
                   </h1>
                   <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
                     {isRejected
-                      ? `Hi ${firstName}, our team has completed its review. Contact us and we’ll explain the decision and discuss what to do next.`
-                      : `Thanks, ${firstName}. Your documents are with our verification team. We’ll email you as soon as the review is complete.`}
+                      ? `Hi Dr. ${firstName}, our team reviewed your submission and left feedback below. Update your details and resubmit directly to continue.`
+                      : `Thanks, Dr. ${firstName}. Your documents are with our verification team. We’ll email you as soon as the review is complete.`}
                   </p>
 
                   <div className="mt-9 rounded-2xl border border-white/10 bg-black/10 p-4 sm:p-5">
@@ -150,7 +160,7 @@ const VerificationPage = async () => {
                   </h2>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">
                     {isRejected
-                      ? "Our support team can clarify the review outcome and advise you on any required updates."
+                      ? "Review the reason below, make the requested updates, and resubmit for approval."
                       : "Your professional profile remains under review while we check the submitted information."}
                   </p>
                 </div>
@@ -159,7 +169,7 @@ const VerificationPage = async () => {
                   <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
                     <p className="text-xs text-muted-foreground">Account holder</p>
                     <p className="mt-1 wrap-break-word text-sm font-medium text-white">
-                      {user?.name || "Doctor account"}
+                      {user.name || "Doctor account"}
                     </p>
                   </div>
                   <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
@@ -176,7 +186,7 @@ const VerificationPage = async () => {
                       ) : (
                         <Clock3 className="h-3.5 w-3.5" />
                       )}
-                      {isRejected ? "Action required" : "Under review"}
+                      {isRejected ? "Rejected — Resubmit required" : "Under review"}
                     </span>
                   </div>
                 </div>
@@ -184,7 +194,7 @@ const VerificationPage = async () => {
                 <div
                   className={`mt-5 rounded-xl border p-4 sm:p-5 ${
                     isRejected
-                      ? "border-red-900/40 bg-red-950/20"
+                      ? "border-red-900/50 bg-red-950/25"
                       : "border-emerald-900/40 bg-emerald-950/20"
                   }`}
                 >
@@ -194,40 +204,46 @@ const VerificationPage = async () => {
                     ) : (
                       <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
                     )}
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-white">
-                        {isRejected ? "Need help with the review?" : "No action needed right now"}
+                        {isRejected ? "Reason for rejection" : "No action needed right now"}
                       </p>
-                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      <p className="mt-1 whitespace-pre-line wrap-break-word text-sm leading-6 text-gray-200">
                         {isRejected
-                          ? "Reach out to support for the specific reason and guidance on any corrections."
+                          ? rejectionReason ||
+                            "Your submission could not be verified. Please check your medical license/certificate and profile details and resubmit."
                           : "Keep an eye on your inbox. Verification usually takes 1–2 working days."}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                  {isRejected && (
+                {isRejected ? (
+                  <DoctorResubmissionForm
+                    doctor={{
+                      name: user.name,
+                      phone: user.phone,
+                      imageUrl: user.imageUrl,
+                      specialty: user.specialty,
+                      experience: user.experience,
+                      consultationFee: user.consultationFee,
+                      credentialUrl: user.credentialUrl,
+                      description: user.description,
+                    }}
+                  />
+                ) : (
+                  <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                     <Button
                       asChild
-                      className="min-h-11 flex-1 bg-emerald-600 text-white hover:bg-emerald-700"
+                      variant="outline"
+                      className="min-h-11 flex-1 border-border/80"
                     >
-                      <a href="mailto:support@ndulinka.com?subject=Doctor%20verification%20review">
-                        <Mail className="mr-2 h-4 w-4" />
-                        Contact support
-                      </a>
+                      <Link href="/">Explore NduLinka</Link>
                     </Button>
-                  )}
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="min-h-11 flex-1 border-border/80"
-                  >
-                    <Link href="/">{isRejected ? "Return home" : "Explore Care-Link"}</Link>
-                  </Button>
-                </div>
-                <p className="mt-4 text-center text-xs text-muted-foreground sm:text-left">
+                  </div>
+                )}
+
+                <p className="mt-5 text-center text-xs text-muted-foreground sm:text-left">
                   Questions?{" "}
                   <a
                     href="mailto:support@ndulinka.com"
