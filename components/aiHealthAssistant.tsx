@@ -120,7 +120,7 @@ export const AiHealthAssistant: React.FC = () => {
 
   return (
     <div className="-mx-3 sm:mx-0">
-      <Card className="w-full py-0 gap-0 min-h-0 border-y sm:border border-[#2a3942] bg-[#0b141a] shadow-2xl rounded-none sm:rounded-2xl overflow-hidden flex flex-col h-[calc(100dvh-10rem)] min-h-[500px] max-h-[820px] sm:h-[78vh] sm:min-h-[560px]">
+      <Card className="w-full py-0 gap-0 border-y sm:border border-[#2a3942] bg-[#0b141a] shadow-2xl rounded-none sm:rounded-2xl overflow-hidden flex flex-col h-[calc(100dvh-10rem)] min-h-125 max-h-205 sm:h-[78vh] sm:min-h-140">
         {/* WhatsApp Top App Bar */}
         <CardHeader className="py-2.5 px-3 sm:px-5 [.border-b]:pb-2.5 border-b border-[#2a3942] bg-[#202c33] shrink-0">
           <div className="flex items-center justify-between gap-2">
