@@ -15,8 +15,8 @@ import {
   HeartPulse,
   Loader2,
   Send,
+  ShieldCheck,
   Stethoscope,
-  User,
 } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -119,26 +119,25 @@ export const AiHealthAssistant: React.FC = () => {
   };
 
   return (
-    <div className="w-full">
-      <Card className="w-full min-h-0 border border-emerald-500/30 bg-slate-950 shadow-2xl rounded-2xl overflow-hidden flex flex-col h-[calc(100dvh-13rem)] min-h-[25rem] max-h-[48rem] sm:h-[75vh] sm:min-h-[34rem] sm:max-h-[51rem]">
-        {/* Social Chat Header */}
-        <CardHeader className="py-3.5 px-4 sm:px-6 border-b border-slate-800 bg-slate-900/95 shrink-0">
-          <div className="flex items-center justify-between gap-3">
+    <div className="-mx-3 sm:mx-0">
+      <Card className="w-full py-0 gap-0 min-h-0 border-y sm:border border-[#2a3942] bg-[#0b141a] shadow-2xl rounded-none sm:rounded-2xl overflow-hidden flex flex-col h-[calc(100dvh-10rem)] min-h-[500px] max-h-[820px] sm:h-[78vh] sm:min-h-[560px]">
+        {/* WhatsApp Top App Bar */}
+        <CardHeader className="py-2.5 px-3 sm:px-5 [.border-b]:pb-2.5 border-b border-[#2a3942] bg-[#202c33] shrink-0">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
               <div className="relative shrink-0">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-linear-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-md shadow-emerald-950/60">
-                  <Bot className="h-5 w-5 sm:h-6 sm:w-6" />
+                <div className="w-10 h-10 rounded-full bg-linear-to-br from-[#00a884] to-[#005c4b] flex items-center justify-center text-white shadow-sm">
+                  <Bot className="h-5 w-5" />
                 </div>
-                <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 rounded-full border-2 border-slate-900" />
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#00a884] rounded-full border-2 border-[#202c33]" />
               </div>
               <div className="min-w-0">
-                <CardTitle className="text-sm sm:text-base font-bold text-white flex items-center gap-2 truncate">
-                  NduLinka AI Assistant
-                
+                <CardTitle className="text-[15px] sm:text-base font-semibold text-[#e9edef] flex items-center gap-1.5 truncate">
+                  <span className="truncate">NduLinka AI Assistant</span>
+                  <ShieldCheck className="h-4 w-4 text-[#00a884] shrink-0" />
                 </CardTitle>
-                <CardDescription className="text-xs text-emerald-400/90 flex items-center gap-1.5 truncate">
-                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Active now 
+                <CardDescription className="text-xs text-[#00a884] truncate">
+                  {loading ? "typing..." : "online • symptom triage"}
                 </CardDescription>
               </div>
             </div>
@@ -147,23 +146,37 @@ export const AiHealthAssistant: React.FC = () => {
               variant="outline"
               size="sm"
               asChild
-              className="shrink-0 border-emerald-500/40 bg-emerald-950/50 text-emerald-300 hover:bg-emerald-900/60 hover:text-white text-xs h-9"
+              className="shrink-0 border-[#2a3942] bg-[#111b21] text-[#00a884] hover:bg-[#2a3942] hover:text-white text-xs h-8 px-2.5 sm:px-3 rounded-full"
             >
               <Link href="/doctors">
-                <Stethoscope className="h-3.5 w-3.5 sm:mr-1.5" />
-                <span className="hidden sm:inline">Browse Doctors</span>
+                <Stethoscope className="h-3.5 w-3.5 mr-1.5" />
+                <span>Doctors</span>
               </Link>
             </Button>
           </div>
         </CardHeader>
 
-        {/* Social Chat Feed */}
-        <CardContent className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain py-10 md:p-3 sm:p-5 space-y-4 bg-slate-900/75">
-          {/* Date pill */}
-          <div className="flex justify-center">
-            <span className="px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700/70 text-[11px] font-medium text-slate-300">
-              Today • Private Clinical Chat
+        {/* WhatsApp Wallpaper Chat Feed */}
+        <CardContent
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4 space-y-2.5 bg-[#0b141a]"
+          style={{
+            backgroundImage:
+              "radial-gradient(rgba(134, 150, 160, 0.12) 1px, transparent 1px)",
+            backgroundSize: "18px 18px",
+          }}
+        >
+          {/* WhatsApp Date Pill */}
+          <div className="flex justify-center pt-1">
+            <span className="px-3 py-1 rounded-lg bg-[#182229] text-[11px] font-medium text-[#8696a0] shadow-xs">
+              Today
             </span>
+          </div>
+
+          {/* WhatsApp Encryption-style Clinical Notice */}
+          <div className="flex justify-center pb-1">
+            <p className="max-w-md text-center px-3 py-1.5 rounded-lg bg-[#182229]/95 text-[11px] text-[#ffd279]/90 leading-snug shadow-xs">
+              Describe your symptoms and a specialty will be recommended
+            </p>
           </div>
 
           {messages.map((msg) => {
@@ -171,192 +184,168 @@ export const AiHealthAssistant: React.FC = () => {
             return (
               <div
                 key={msg.id}
-                className={`flex items-end gap-2.5 min-w-0 ${
-                  isUser
-                    ? "ml-auto max-w-[92%] flex-row-reverse sm:max-w-[76%]"
-                    : "mr-auto w-full sm:max-w-[84%]"
+                className={`flex flex-col min-w-0 ${
+                  isUser ? "items-end" : "items-start"
                 }`}
               >
-                {/* Avatar */}
+                {/* WhatsApp Chat Bubble */}
                 <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-semibold shadow-sm ${
+                  className={`relative px-3.5 py-2.5 text-[14.5px] sm:text-[15px] leading-relaxed shadow-sm wrap-break-word ${
                     isUser
-                      ? "bg-emerald-600 text-white"
+                      ? "max-w-[88%] sm:max-w-[76%] bg-[#005c4b] text-[#e9edef] rounded-xl rounded-tr-none"
                       : msg.isError
-                      ? "bg-red-950 border border-red-600/60 text-red-400"
-                      : "bg-slate-800 border border-emerald-500/40 text-emerald-400"
+                      ? "max-w-[94%] sm:max-w-[82%] bg-[#3b181c] border border-red-500/50 text-red-100 rounded-xl rounded-tl-none"
+                      : "max-w-[94%] sm:max-w-[82%] bg-[#202c33] text-[#e9edef] rounded-xl rounded-tl-none"
                   }`}
                 >
-                  {isUser ? (
-                    <User className="h-4 w-4" />
-                  ) : msg.isError ? (
-                    <AlertCircle className="h-4 w-4" />
-                  ) : (
-                    <Bot className="h-4 w-4" />
-                  )}
-                </div>
-
-                {/* Bubble + Structured Card */}
-                <div className={`flex min-w-0 flex-col space-y-2 ${isUser ? "items-end max-w-full" : "items-start w-full"}`}>
-                  {!isUser && (
-                    <span className="text-[11px] font-medium text-slate-400 px-1">
-                      NduLinka AI
-                    </span>
+                  {msg.isError && (
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-red-300 mb-1">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      <span>Unable to reach AI endpoint</span>
+                    </div>
                   )}
 
+                  <p className="whitespace-pre-wrap wrap-break-word">{msg.text}</p>
+
+                  {/* WhatsApp Inline Timestamp + Read Receipt */}
                   <div
-                    className={`max-w-full px-3.5 py-3 sm:px-4 rounded-2xl text-sm leading-relaxed shadow-md wrap-break-word ${
-                      isUser
-                        ? "bg-emerald-600 text-white rounded-br-xs"
-                        : msg.isError
-                        ? "bg-red-950/70 border border-red-600/50 text-red-100 rounded-bl-xs"
-                        : "bg-slate-800 border border-slate-700/90 text-slate-100 rounded-bl-xs"
+                    className={`flex items-center justify-end gap-1 mt-1 text-[10.5px] select-none ${
+                      isUser ? "text-[#a6d9cc]" : "text-[#8696a0]"
                     }`}
                   >
-                    <p className="whitespace-pre-wrap wrap-break-word">{msg.text}</p>
-                    <div
-                      className={`flex items-center gap-1 mt-1.5 text-[10px] ${
-                        isUser ? "justify-end text-emerald-100/80" : "justify-start text-slate-400"
-                      }`}
-                    >
-                      <span>{msg.timestamp}</span>
-                      {isUser && <CheckCheck className="h-3 w-3 text-emerald-100" />}
-                    </div>
+                    <span>{msg.timestamp}</span>
+                    {isUser && <CheckCheck className="h-3.5 w-3.5 text-[#53bdeb]" />}
                   </div>
+                </div>
 
-                  {/* Structured Analysis Card */}
-                  {msg.analysis && (
-                    <div className="w-full min-w-0 p-3 sm:p-4 rounded-2xl border border-emerald-500/35 bg-slate-800/95 space-y-3.5 shadow-xl text-sm">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-2.5">
-                        <div className="flex items-center gap-2">
-                          <HeartPulse className="h-4 w-4 text-emerald-400" />
-                          <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-300">
-                            Recommended Specialty
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-semibold uppercase ${
-                              msg.analysis.urgency === "URGENT"
-                                ? "bg-red-950/60 border-red-500/60 text-red-200"
-                                : msg.analysis.urgency === "MODERATE"
-                                ? "bg-amber-950/60 border-amber-500/60 text-amber-200"
-                                : "bg-emerald-950/60 border-emerald-500/60 text-emerald-200"
-                            }`}
-                          >
-                            {msg.analysis.urgency} Urgency
-                          </Badge>
-                          <Link href={msg.analysis.recommendedDoctor?.detailUrl || "/doctors"}>
-                            <Badge className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition-colors">
-                              {msg.analysis.specialty} →
-                            </Badge>
-                          </Link>
-                        </div>
+                {/* WhatsApp Rich Card Attachment for Triage Analysis */}
+                {msg.analysis && (
+                  <div className="mt-1.5 w-full max-w-[96%] sm:max-w-[82%] min-w-0 p-3.5 sm:p-4 rounded-xl border border-[#2a3942] bg-[#182229] space-y-3.5 shadow-lg text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2a3942] pb-2.5">
+                      <div className="flex items-center gap-2">
+                        <HeartPulse className="h-4 w-4 text-[#00a884]" />
+                        <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#00a884]">
+                          Recommended Specialty
+                        </span>
                       </div>
 
-                      {msg.analysis.possibleConditions && msg.analysis.possibleConditions.length > 0 && (
-                        <div>
-                          <p className="text-[11px] font-semibold text-slate-300 uppercase mb-1.5">
-                            Possible Considerations:
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {msg.analysis.possibleConditions.map((cond, i) => (
-                              <span
-                                key={i}
-                                className="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-xs text-slate-200"
-                              >
-                                {cond}
-                              </span>
-                            ))}
-                          </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] font-semibold uppercase ${
+                            msg.analysis.urgency === "URGENT"
+                              ? "bg-red-950/70 border-red-500/60 text-red-200"
+                              : msg.analysis.urgency === "MODERATE"
+                              ? "bg-amber-950/70 border-amber-500/60 text-amber-200"
+                              : "bg-emerald-950/70 border-[#00a884]/60 text-emerald-200"
+                          }`}
+                        >
+                          {msg.analysis.urgency} Urgency
+                        </Badge>
+                        <Link href={msg.analysis.recommendedDoctor?.detailUrl || "/doctors"}>
+                          <Badge className="bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21] text-xs font-bold cursor-pointer transition-colors">
+                            {msg.analysis.specialty} →
+                          </Badge>
+                        </Link>
+                      </div>
+                    </div>
+
+                    {msg.analysis.possibleConditions && msg.analysis.possibleConditions.length > 0 && (
+                      <div>
+                        <p className="text-[11px] font-semibold text-[#8696a0] uppercase mb-1.5">
+                          Possible Considerations
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {msg.analysis.possibleConditions.map((cond, i) => (
+                            <span
+                              key={i}
+                              className="px-2.5 py-1 rounded-full bg-[#202c33] border border-[#2a3942] text-xs text-[#e9edef]"
+                            >
+                              {cond}
+                            </span>
+                          ))}
                         </div>
-                      )}
+                      </div>
+                    )}
 
-                      {msg.analysis.recommendedActions && msg.analysis.recommendedActions.length > 0 && (
-                        <div className="space-y-1.5">
-                          <p className="text-[11px] font-semibold text-slate-300 uppercase">
-                            Next Steps &amp; Care Advice:
-                          </p>
-                          <ul className="space-y-1.5">
-                            {msg.analysis.recommendedActions.map((act, i) => (
-                              <li key={i} className="text-sm text-slate-200 flex items-start gap-2">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 mt-0.5 shrink-0" />
-                                <span>{act}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
+                    {msg.analysis.recommendedActions && msg.analysis.recommendedActions.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-semibold text-[#8696a0] uppercase">
+                          Next Steps &amp; Care Advice
+                        </p>
+                        <ul className="space-y-1.5">
+                          {msg.analysis.recommendedActions.map((act, i) => (
+                            <li key={i} className="text-[13.5px] sm:text-sm text-[#e9edef] flex items-start gap-2">
+                              <CheckCircle2 className="h-4 w-4 text-[#00a884] mt-0.5 shrink-0" />
+                              <span>{act}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
 
-                      {msg.analysis.fallbackNote && (
-                        <div className="p-2.5 rounded-lg bg-amber-950/50 border border-amber-600/40 text-xs text-amber-200">
-                          {msg.analysis.fallbackNote}
-                        </div>
-                      )}
+                    {msg.analysis.fallbackNote && (
+                      <div className="p-2.5 rounded-lg bg-amber-950/50 border border-amber-600/40 text-xs text-amber-200">
+                        {msg.analysis.fallbackNote}
+                      </div>
+                    )}
 
-                      <div className="pt-2 border-t border-slate-700 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-                        {msg.analysis.recommendedDoctor ? (
-                          <Button
-                            asChild
-                            size="sm"
-                            className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-md"
-                          >
-                            <Link href={msg.analysis.recommendedDoctor.detailUrl}>
-                              <Calendar className="h-3.5 w-3.5 mr-2" />
-                              {msg.analysis.specialistAvailableInDb
-                                ? `Book Dr. ${msg.analysis.recommendedDoctor.name || msg.analysis.specialty}`
-                                : `Book General Physician: Dr. ${msg.analysis.recommendedDoctor.name || "Doctor"}`}
-                              <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
-                            </Link>
-                          </Button>
-                        ) : (
-                          <Button
-                            asChild
-                            size="sm"
-                            className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-md"
-                          >
-                            <Link href="/doctors">
-                              <Calendar className="h-3.5 w-3.5 mr-2" />
-                              Browse General Physicians &amp; Doctors
-                              <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
-                            </Link>
-                          </Button>
-                        )}
-
+                    <div className="pt-2 border-t border-[#2a3942] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                      {msg.analysis.recommendedDoctor ? (
                         <Button
                           asChild
                           size="sm"
-                          variant="outline"
-                          className="w-full sm:w-auto border-slate-600 text-slate-200 hover:bg-slate-700 text-xs"
+                          className="w-full sm:w-auto bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21] font-bold shadow-sm"
                         >
-                          <Link href="/doctors">All Verified Doctors</Link>
+                          <Link href={msg.analysis.recommendedDoctor.detailUrl}>
+                            <Calendar className="h-3.5 w-3.5 mr-2" />
+                            {msg.analysis.specialistAvailableInDb
+                              ? `Book Dr. ${msg.analysis.recommendedDoctor.name || msg.analysis.specialty}`
+                              : `Book General Physician: Dr. ${msg.analysis.recommendedDoctor.name || "Doctor"}`}
+                            <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                          </Link>
                         </Button>
-                      </div>
+                      ) : (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="w-full sm:w-auto bg-[#00a884] hover:bg-[#06cf9c] text-[#111b21] font-bold shadow-sm"
+                        >
+                          <Link href="/doctors">
+                            <Calendar className="h-3.5 w-3.5 mr-2" />
+                            Browse General Physicians &amp; Doctors
+                            <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                          </Link>
+                        </Button>
+                      )}
 
-                      <p className="text-[11px] text-slate-400 border-t border-slate-700/80 pt-2">
-                        ⚠️ {msg.analysis.disclaimer}
-                      </p>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="w-full sm:w-auto border-[#2a3942] bg-[#202c33] text-[#e9edef] hover:bg-[#2a3942] text-xs"
+                      >
+                        <Link href="/doctors">All Verified Doctors</Link>
+                      </Button>
                     </div>
-                  )}
-                </div>
+
+                    <p className="text-[11px] text-[#8696a0] border-t border-[#2a3942] pt-2">
+                      ⚠️ {msg.analysis.disclaimer}
+                    </p>
+                  </div>
+                )}
               </div>
             );
           })}
 
           {loading && (
-            <div className="flex items-end gap-2.5 max-w-[80%] mr-auto">
-              <div className="w-8 h-8 rounded-full bg-slate-800 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
-                <Bot className="h-4 w-4" />
-              </div>
-              <div className="px-4 py-3 rounded-2xl rounded-bl-xs bg-slate-800 border border-slate-700/90 flex items-center gap-2 text-sm text-slate-200 shadow-md">
+            <div className="flex items-start">
+              <div className="px-4 py-3 rounded-xl rounded-tl-none bg-[#202c33] flex items-center gap-2 shadow-sm">
                 <div className="flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.3s]" />
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.15s]" />
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce" />
+                  <span className="w-2 h-2 rounded-full bg-[#8696a0] animate-bounce [animation-delay:-0.3s]" />
+                  <span className="w-2 h-2 rounded-full bg-[#8696a0] animate-bounce [animation-delay:-0.15s]" />
+                  <span className="w-2 h-2 rounded-full bg-[#8696a0] animate-bounce" />
                 </div>
-                <span className="text-xs text-slate-300 ml-1">NduLinka AI is typing...</span>
               </div>
             </div>
           )}
@@ -364,19 +353,19 @@ export const AiHealthAssistant: React.FC = () => {
           <div ref={messagesEndRef} />
         </CardContent>
 
-        {/* Quick Suggestion Chips */}
-        <div className="px-3 sm:px-4 py-2.5 bg-slate-950 border-t border-slate-800 shrink-0">
-          <p className="text-[11px] font-bold text-slate-400 mb-1.5 flex items-center gap-1">
-            Quick symptoms:
-          </p>
-          <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 text-xs scrollbar-none">
+        {/* Quick Symptom Chips */}
+        <div className="px-3 sm:px-4 py-2 bg-[#111b21] border-t border-[#2a3942] shrink-0">
+          <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-0.5 text-xs scrollbar-none">
+            <span className="text-[11px] font-semibold text-[#8696a0] whitespace-nowrap shrink-0">
+              Try:
+            </span>
             {QUICK_PROMPTS.map((prompt, idx) => (
               <button
                 key={idx}
                 type="button"
                 disabled={loading}
                 onClick={() => handleSubmit(prompt)}
-                className="whitespace-nowrap px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-500 border border-slate-700 hover:border-emerald-500/50 text-white hover:text-emerald-200 transition-colors text-xs font-medium"
+                className="whitespace-nowrap px-3 py-1 rounded-full bg-[#202c33] hover:bg-[#005c4b] border border-[#2a3942] hover:border-[#00a884] text-[#d1d7db] hover:text-white transition-colors text-xs font-medium"
               >
                 {prompt}
               </button>
@@ -384,41 +373,36 @@ export const AiHealthAssistant: React.FC = () => {
           </div>
         </div>
 
-        {/* Social Chat Composer */}
-        <div className="p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950 border-t border-slate-800 shrink-0">
+        {/* WhatsApp Bottom Composer */}
+        <div className="px-2.5 py-2 sm:px-4 sm:py-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-[#202c33] border-t border-[#2a3942] shrink-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSubmit();
             }}
-            className="flex items-end gap-2.5"
+            className="flex items-end gap-2"
           >
             <Textarea
-              placeholder="Describe how you feel..."
+              placeholder="Type your symptoms..."
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={1}
-              className="resize-none min-h-11 max-h-28 rounded-2xl bg-slate-900 border-slate-700 text-slate-100 placeholder:text-slate-400 focus-visible:ring-emerald-500 text-sm px-4 py-2.5"
+              className="resize-none min-h-11 max-h-28 rounded-3xl bg-[#2a3942] border-0 text-[#e9edef] placeholder:text-[#8696a0] focus-visible:ring-1 focus-visible:ring-[#00a884] text-[15px] px-4 py-2.5"
             />
             <Button
               type="submit"
               disabled={loading || !input.trim()}
-              className="h-11 w-11 sm:w-auto sm:px-5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-lg shadow-emerald-950/60 shrink-0"
+              aria-label="Send message"
+              className="h-11 w-11 rounded-full bg-[#00a884] hover:bg-[#06cf9c] disabled:bg-[#2a3942] disabled:text-[#8696a0] text-[#111b21] font-semibold shadow-md shrink-0 p-0"
             >
               {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  <span className="hidden sm:inline ml-2">Send</span>
-                </>
+                <Send className="h-5 w-5" />
               )}
             </Button>
           </form>
-          <p className="text-[8px] text-slate-400 mt-1.5 text-center">
-           For emergencies, call local emergency services immediately.
-          </p>
         </div>
       </Card>
     </div>
